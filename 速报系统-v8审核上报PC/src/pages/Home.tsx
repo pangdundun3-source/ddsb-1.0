@@ -17,7 +17,8 @@ import {
   ClipboardCheck,
   PieChart,
   ShieldAlert,
-  RotateCw
+  RotateCw,
+  Sparkles
 } from 'lucide-react';
 import { AuditStatusBadge } from '../components/AuditStatusBadge';
 import { ReportOriginBadge } from '../components/ReportOriginBadge';
@@ -652,22 +653,54 @@ export const Home: React.FC<HomeProps> = ({
                   return !isTemplateBlockedByExternalAudit(preset?.requiresExternalAudit);
                 }).map((tpl) => {
                   const Icon = tpl.icon;
+                  const preset = PRESET_REPORT_TEMPLATES.find(
+                    (item) => item.id === tpl.build().templateId
+                  );
+                  const hasAiLink = (preset?.extraFields || []).some((field) => field.type === 'link');
                   return (
                     <li key={tpl.id}>
                       <button
                         onClick={() => onOpenNewReport?.(tpl.build())}
-                        className="w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 transition-colors cursor-pointer group"
+                        className={`w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 transition-colors cursor-pointer group ${
+                          hasAiLink ? 'hover:bg-violet-50/60' : ''
+                        }`}
                       >
-                        <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${tpl.tone}`}>
-                          <Icon className="w-4 h-4" />
+                        <span
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            hasAiLink ? 'bg-violet-50 text-violet-600' : tpl.tone
+                          }`}
+                        >
+                          {hasAiLink ? <Sparkles className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-slate-800 group-hover:text-[#1E5ABB]">
-                            {tpl.name}
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`block text-sm font-semibold truncate ${
+                                hasAiLink
+                                  ? 'text-slate-800 group-hover:text-violet-700'
+                                  : 'text-slate-800 group-hover:text-[#1E5ABB]'
+                              }`}
+                            >
+                              {tpl.name}
+                            </span>
+                            {hasAiLink && (
+                              <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-violet-600 text-white">
+                                <Sparkles className="w-2.5 h-2.5" />
+                                AI
+                              </span>
+                            )}
                           </span>
-                          <span className="block text-[11px] text-slate-400 truncate">{tpl.scope}</span>
+                          <span className="block text-[11px] text-slate-400 truncate">
+                            {hasAiLink ? `支持链接多模态提取 · ${tpl.scope}` : tpl.scope}
+                          </span>
                         </span>
-                        <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#1E5ABB] shrink-0" />
+                        <ChevronRight
+                          className={`w-4 h-4 shrink-0 ${
+                            hasAiLink
+                              ? 'text-slate-300 group-hover:text-violet-600'
+                              : 'text-slate-300 group-hover:text-[#1E5ABB]'
+                          }`}
+                        />
                       </button>
                     </li>
                   );

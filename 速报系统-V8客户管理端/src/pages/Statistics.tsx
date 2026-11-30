@@ -820,7 +820,7 @@ export const Statistics: React.FC<StatisticsProps> = ({ onNavigate }) => {
                 </PieChart>
               </ResponsiveContainer>
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-                <span className="text-[10px] text-gray-400 font-medium">累计上报</span>
+                <span className="text-[10px] text-gray-400 font-medium">累计报送量</span>
                 <span className="text-base font-black text-gray-900 font-mono leading-tight">
                   {reporterTotalCount.toLocaleString()}
                 </span>

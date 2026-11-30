@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { UserProfile, UserRole, SpeedReport, PortalUserKind } from '../types';
 import { DetailBottomSheet } from './DetailBottomSheet';
+import { confirmDialog } from './ConfirmDialog';
 import {
   User,
   QrCode,
@@ -48,7 +49,7 @@ interface ProfileViewProps {
   onChangePortalUserKind?: (kind: PortalUserKind) => void;
 }
 
-type TimeFilter = '今日' | '近7日' | '近30日' | '近90日' | '自定义';
+type TimeFilter = '近7日' | '近30日' | '近90日' | '自定义';
 
 const formatAuditDuration = (minutes: number) => {
   if (minutes <= 0) return '< 1 分钟';
@@ -97,9 +98,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   isV8OrgUser = false,
   onChangePortalUserKind,
 }) => {
-  const [timeFilter, setTimeFilter] = useState<TimeFilter>('近7日');
-  const [customStartDate, setCustomStartDate] = useState<string>('2026-08-01');
-  const [customEndDate, setCustomEndDate] = useState<string>('2026-08-13');
+  /** 草稿：点选项只改 UI；点「查询」后写入 applied 才生效 */
+  const [draftTimeFilter, setDraftTimeFilter] = useState<TimeFilter>('近7日');
+  const [draftCustomStartDate, setDraftCustomStartDate] = useState<string>('2026-08-01');
+  const [draftCustomEndDate, setDraftCustomEndDate] = useState<string>('2026-08-13');
+  const [appliedTimeFilter, setAppliedTimeFilter] = useState<TimeFilter>('近7日');
+  const [appliedCustomStartDate, setAppliedCustomStartDate] = useState<string>('2026-08-01');
+  const [appliedCustomEndDate, setAppliedCustomEndDate] = useState<string>('2026-08-13');
   const [internalShowDetail, setInternalShowDetail] = useState<boolean>(false);
   const [internalShowActivationDetail, setInternalShowActivationDetail] = useState<boolean>(false);
   const [isActivationModalOpen, setIsActivationModalOpen] = useState<boolean>(false);
@@ -132,8 +137,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   ];
   const currentPortalKind: PortalUserKind = isV8OrgUser ? 'v8_org' : 'external';
 
-  const handleSelectPortalKind = (kind: PortalUserKind) => {
+  const handleSelectPortalKind = async (kind: PortalUserKind) => {
     if (!onChangePortalUserKind || kind === currentPortalKind) return;
+    const targetLabel = kind === 'v8_org' ? '内部机构' : '外部组织';
+    const hint =
+      kind === 'v8_org'
+        ? '切换后仅可使用「审核」与「我的」，报送等入口将不可用。'
+        : '切换后将恢复外部组织全功能（含报送等入口）。';
+    const ok = await confirmDialog(
+      <>
+        <p className="mb-1">确定切换为「{targetLabel}」吗？</p>
+        <p className="text-[13px] text-[#8c8c8c] leading-relaxed">{hint}</p>
+      </>,
+      {
+        title: '切换确认',
+        okText: '确认切换',
+        cancelText: '取消',
+      }
+    );
+    if (!ok) return;
     onChangePortalUserKind(kind);
   };
 
@@ -312,11 +334,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     return () => window.clearTimeout(timer);
   }, [showPhoneVerifyModal, phoneVerifyCountdown]);
 
-  const timeOptions: TimeFilter[] = ['今日', '近7日', '近30日', '近90日', '自定义'];
+  const timeOptions: TimeFilter[] = ['近7日', '近30日', '近90日', '自定义'];
   /** 自定义区间最多可选天数（含起止日） */
   const CUSTOM_MAX_DAYS = 90;
 
-  // 滚动窗口锚定数据最新日，避免原型历史日期导致「今日/近7日」全空
+  // 滚动窗口锚定数据最新日，避免原型历史日期导致「近7日」等窗口全空
   const toDateKey = (value?: string) => (value || '').slice(0, 10);
   const shiftDateKey = (dateKey: string, days: number) => {
     const base = new Date(`${dateKey.replace(/-/g, '/')} 00:00:00`);
@@ -340,75 +362,99 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       return key && key > max ? key : max;
     }, '') || new Date().toISOString().slice(0, 10);
 
-  // 自定义：按已选起点/终点动态给出另一侧可选范围（最多 90 天，且不超过数据最新日）
-  const customStartMin = customEndDate
-    ? shiftDateKey(customEndDate, -(CUSTOM_MAX_DAYS - 1))
+  // 自定义：按草稿起止日动态给出另一侧可选范围（最多 90 天，且不超过数据最新日）
+  const customStartMin = draftCustomEndDate
+    ? shiftDateKey(draftCustomEndDate, -(CUSTOM_MAX_DAYS - 1))
     : undefined;
-  const customStartMax = customEndDate
-    ? minDateKey(customEndDate, latestDateKey)
+  const customStartMax = draftCustomEndDate
+    ? minDateKey(draftCustomEndDate, latestDateKey)
     : latestDateKey;
-  const customEndMin = customStartDate || undefined;
-  const customEndMax = customStartDate
-    ? minDateKey(shiftDateKey(customStartDate, CUSTOM_MAX_DAYS - 1), latestDateKey)
+  const customEndMin = draftCustomStartDate || undefined;
+  const customEndMax = draftCustomStartDate
+    ? minDateKey(shiftDateKey(draftCustomStartDate, CUSTOM_MAX_DAYS - 1), latestDateKey)
     : latestDateKey;
 
   const applyCustomStart = (nextStart: string) => {
     if (!nextStart) {
-      setCustomStartDate(nextStart);
+      setDraftCustomStartDate(nextStart);
       return;
     }
     let start = nextStart > latestDateKey ? latestDateKey : nextStart;
-    let end = customEndDate;
+    let end = draftCustomEndDate;
     if (end) {
       if (end < start) end = start;
       if (daySpanInclusive(start, end) > CUSTOM_MAX_DAYS) {
         end = minDateKey(shiftDateKey(start, CUSTOM_MAX_DAYS - 1), latestDateKey);
       }
       if (end > latestDateKey) end = latestDateKey;
-      setCustomEndDate(end);
+      setDraftCustomEndDate(end);
     }
-    setCustomStartDate(start);
+    setDraftCustomStartDate(start);
   };
 
   const applyCustomEnd = (nextEnd: string) => {
     if (!nextEnd) {
-      setCustomEndDate(nextEnd);
+      setDraftCustomEndDate(nextEnd);
       return;
     }
     let end = nextEnd > latestDateKey ? latestDateKey : nextEnd;
-    let start = customStartDate;
+    let start = draftCustomStartDate;
     if (start) {
       if (end < start) start = end;
       if (daySpanInclusive(start, end) > CUSTOM_MAX_DAYS) {
         start = shiftDateKey(end, -(CUSTOM_MAX_DAYS - 1));
       }
-      setCustomStartDate(start);
+      setDraftCustomStartDate(start);
     }
-    setCustomEndDate(end);
+    setDraftCustomEndDate(end);
+  };
+
+  const handleQueryStatsPeriod = () => {
+    if (draftTimeFilter === '自定义') {
+      if (!draftCustomStartDate || !draftCustomEndDate) {
+        onToast('请选择完整的自定义起止日期');
+        return;
+      }
+    }
+    setAppliedTimeFilter(draftTimeFilter);
+    setAppliedCustomStartDate(draftCustomStartDate);
+    setAppliedCustomEndDate(draftCustomEndDate);
+    onToast(
+      draftTimeFilter === '自定义'
+        ? `已查询：${draftCustomStartDate} ~ ${draftCustomEndDate}`
+        : `已查询统计周期：${draftTimeFilter}`
+    );
+  };
+
+  const handleResetStatsPeriod = () => {
+    setDraftTimeFilter('近7日');
+    setDraftCustomStartDate('2026-08-01');
+    setDraftCustomEndDate('2026-08-13');
+    setAppliedTimeFilter('近7日');
+    setAppliedCustomStartDate('2026-08-01');
+    setAppliedCustomEndDate('2026-08-13');
+    onToast('已重置为近7日');
   };
 
   const filteredReports = reports.filter((r) => {
     if (!r.createTime) return true;
     const rDay = toDateKey(r.createTime);
 
-    if (timeFilter === '自定义') {
-      if (customStartDate && rDay < customStartDate) return false;
-      if (customEndDate && rDay > customEndDate) return false;
+    if (appliedTimeFilter === '自定义') {
+      if (appliedCustomStartDate && rDay < appliedCustomStartDate) return false;
+      if (appliedCustomEndDate && rDay > appliedCustomEndDate) return false;
       return true;
     }
 
-    if (timeFilter === '今日') {
-      return rDay === latestDateKey;
-    }
-    if (timeFilter === '近7日') {
+    if (appliedTimeFilter === '近7日') {
       const startKey = shiftDateKey(latestDateKey, -6);
       return rDay >= startKey && rDay <= latestDateKey;
     }
-    if (timeFilter === '近30日') {
+    if (appliedTimeFilter === '近30日') {
       const startKey = shiftDateKey(latestDateKey, -29);
       return rDay >= startKey && rDay <= latestDateKey;
     }
-    if (timeFilter === '近90日') {
+    if (appliedTimeFilter === '近90日') {
       const startKey = shiftDateKey(latestDateKey, -89);
       return rDay >= startKey && rDay <= latestDateKey;
     }
@@ -455,12 +501,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const reporterComprehensiveScore =
     reporterSubmittedTotal > 0 ? baseHistoricalCumulativeScore + currentScoredTotal : 0;
 
-  // 报送统计环图：累计采纳量 / 审核中 / 待审核 / 被驳回
+  // 报送统计环图：累计采纳量 / 审核中 / 待审核 / 驳回整改量
   const reportComposition = [
     { label: '累计采纳量', value: reporterApproved, color: '#10B981', textClass: 'text-emerald-600' },
     { label: '审核中', value: reporterAuditing, color: '#0284C7', textClass: 'text-sky-600' },
     { label: '待审核', value: reporterPendingAudit, color: '#94A3B8', textClass: 'text-slate-500' },
-    { label: '被驳回', value: reporterRejectedTodo, color: '#F43F5E', textClass: 'text-rose-600' },
+    { label: '驳回整改量', value: reporterRejectedTodo, color: '#F43F5E', textClass: 'text-rose-600' },
   ];
   let reportCompositionCursor = 0;
   const reportDonutGradient =
@@ -1119,12 +1165,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => {
-                setTimeFilter('近7日');
-                setCustomStartDate('2026-08-01');
-                setCustomEndDate('2026-08-13');
-                onToast('已重置为近7日');
-              }}
+              onClick={handleResetStatsPeriod}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 active:bg-slate-50"
               title="重置统计周期"
             >
@@ -1133,37 +1174,45 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center space-x-1 overflow-x-auto scrollbar-none py-0.5">
-            {timeOptions.map((opt) => (
-              <button
-                key={opt}
-                onClick={() => {
-                  if (opt === '自定义' && timeFilter === '自定义') {
-                    setTimeFilter('近7日');
-                    onToast('已收起自定义，恢复近7日');
-                    return;
-                  }
-                  setTimeFilter(opt);
-                  onToast(`已筛选统计周期：${opt}`);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
-                  timeFilter === opt
-                    ? 'bg-blue-600 text-white font-bold shadow-2xs'
-                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
-                }`}
-              >
-                {opt}
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 flex-1 items-center space-x-1 overflow-x-auto scrollbar-none py-0.5">
+              {timeOptions.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => {
+                    if (opt === '自定义' && draftTimeFilter === '自定义') {
+                      setDraftTimeFilter('近7日');
+                      return;
+                    }
+                    setDraftTimeFilter(opt);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+                    draftTimeFilter === opt
+                      ? 'bg-blue-600 text-white font-bold shadow-2xs'
+                      : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={handleQueryStatsPeriod}
+              className="shrink-0 inline-flex items-center justify-center rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs active:bg-blue-700"
+            >
+              查询
+            </button>
           </div>
 
-          {timeFilter === '自定义' && (
+          {draftTimeFilter === '自定义' && (
             <div className="pt-2 border-t border-slate-100 space-y-1.5">
               <div className="flex items-center space-x-2 text-xs">
                 <div className="flex-1 flex items-center bg-white border border-slate-200/90 rounded-xl px-2.5 py-1.5 focus-within:border-blue-500 transition-all">
                   <input
                     type="date"
-                    value={customStartDate}
+                    value={draftCustomStartDate}
                     min={customStartMin}
                     max={customStartMax}
                     onChange={(e) => applyCustomStart(e.target.value)}
@@ -1174,7 +1223,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="flex-1 flex items-center bg-white border border-slate-200/90 rounded-xl px-2.5 py-1.5 focus-within:border-blue-500 transition-all">
                   <input
                     type="date"
-                    value={customEndDate}
+                    value={draftCustomEndDate}
                     min={customEndMin}
                     max={customEndMax}
                     onChange={(e) => applyCustomEnd(e.target.value)}
@@ -1183,8 +1232,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
               </div>
               <p className="text-[10px] text-slate-400 px-0.5">
-                {customStartDate
-                  ? `可选结束日：${customEndMin || customStartDate} ~ ${customEndMax}（最多 ${CUSTOM_MAX_DAYS} 天）`
+                {draftCustomStartDate
+                  ? `可选结束日：${customEndMin || draftCustomStartDate} ~ ${customEndMax}（最多 ${CUSTOM_MAX_DAYS} 天）`
                   : `自定义区间最多 ${CUSTOM_MAX_DAYS} 天`}
               </p>
             </div>
@@ -1203,7 +1252,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 style={{ background: reportDonutGradient }}
               >
                 <div className="absolute inset-3 rounded-full bg-white border border-slate-100 shadow-inner flex flex-col items-center justify-center">
-                  <span className="text-[10px] font-bold text-slate-400">累计上报</span>
+                  <span className="text-[10px] font-bold text-slate-400">累计报送量</span>
                   <span className="text-2xl font-black font-mono text-slate-900 leading-none mt-1">
                     {reporterSubmittedTotal}
                   </span>

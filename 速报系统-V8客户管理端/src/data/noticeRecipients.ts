@@ -1,20 +1,84 @@
 import { NoticeGroup, NoticePerson } from '../types';
 
-export const NOTICE_AVAILABLE_ORGS = [
-  '台中市网信办',
-  '中共台中市委宣传部',
-  '西屯区宣传部',
-  '北屯区宣传部',
-  '南屯区宣传部',
-  '东湖区宣传处',
-  '高新区管委会舆情室',
-  '市公安局网安支队',
-  '市应急管理局',
-  '市卫健委宣传处',
-  '市教育局宣教科',
-  '市融媒体中心',
-  '广域传媒主机构'
+/** 公告选人：组织节点树（支持父子层级） */
+export interface NoticeOrgTreeNode {
+  id: string;
+  name: string;
+  children?: NoticeOrgTreeNode[];
+}
+
+export const NOTICE_ORG_TREE: NoticeOrgTreeNode[] = [
+  {
+    id: 'org-root',
+    name: '广域传媒主机构',
+    children: [
+      {
+        id: 'org-wxb',
+        name: '台中市网信办',
+        children: [
+          { id: 'org-xt', name: '西屯区宣传部' },
+          { id: 'org-bt', name: '北屯区宣传部' },
+          { id: 'org-nt', name: '南屯区宣传部' },
+          { id: 'org-dh', name: '东湖区宣传处' },
+          { id: 'org-gx', name: '高新区管委会舆情室' }
+        ]
+      },
+      { id: 'org-xcb', name: '中共台中市委宣传部' },
+      { id: 'org-ga', name: '市公安局网安支队' },
+      { id: 'org-yj', name: '市应急管理局' },
+      { id: 'org-wj', name: '市卫健委宣传处' },
+      { id: 'org-jy', name: '市教育局宣教科' },
+      { id: 'org-rmt', name: '市融媒体中心' }
+    ]
+  }
 ];
+
+const flattenOrgNames = (nodes: NoticeOrgTreeNode[]): string[] => {
+  const names: string[] = [];
+  const walk = (list: NoticeOrgTreeNode[]) => {
+    list.forEach((node) => {
+      names.push(node.name);
+      if (node.children?.length) walk(node.children);
+    });
+  };
+  walk(nodes);
+  return names;
+};
+
+export const NOTICE_AVAILABLE_ORGS = flattenOrgNames(NOTICE_ORG_TREE);
+
+/** 取某节点及其全部子孙的组织名称 */
+export const getOrgSubtreeNames = (node: NoticeOrgTreeNode): string[] => {
+  const names = [node.name];
+  node.children?.forEach((child) => {
+    names.push(...getOrgSubtreeNames(child));
+  });
+  return names;
+};
+
+/** 按关键词过滤组织树，保留命中节点及其祖先 */
+export const filterOrgTree = (nodes: NoticeOrgTreeNode[], keyword: string): NoticeOrgTreeNode[] => {
+  const q = keyword.trim().toLowerCase();
+  if (!q) return nodes;
+
+  const filterNodes = (list: NoticeOrgTreeNode[]): NoticeOrgTreeNode[] => {
+    const result: NoticeOrgTreeNode[] = [];
+    list.forEach((node) => {
+      const filteredChildren = node.children ? filterNodes(node.children) : [];
+      const selfMatch = node.name.toLowerCase().includes(q);
+      if (selfMatch || filteredChildren.length > 0) {
+        result.push({
+          ...node,
+          // 自身命中保留完整子树；仅子孙命中则只保留命中分支
+          children: selfMatch ? node.children : filteredChildren
+        });
+      }
+    });
+    return result;
+  };
+
+  return filterNodes(nodes);
+};
 
 export const NOTICE_GROUPS: NoticeGroup[] = [
   {
@@ -274,6 +338,57 @@ export const NOTICE_PERSONNEL: NoticePerson[] = [
 // Helper functions
 export const getPersonnelByOrg = (orgName: string): NoticePerson[] => {
   return NOTICE_PERSONNEL.filter((p) => p.org === orgName);
+};
+
+/** 取节点子树（含自身）下的全部人员 */
+export const getPersonnelByOrgSubtree = (node: NoticeOrgTreeNode): NoticePerson[] => {
+  const nameSet = new Set(getOrgSubtreeNames(node));
+  return NOTICE_PERSONNEL.filter((p) => nameSet.has(p.org));
+};
+
+export const findOrgNodeById = (
+  nodes: NoticeOrgTreeNode[],
+  id: string
+): NoticeOrgTreeNode | null => {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    if (node.children?.length) {
+      const found = findOrgNodeById(node.children, id);
+      if (found) return found;
+    }
+  }
+  return null;
+};
+
+export const findOrgNodeByName = (
+  nodes: NoticeOrgTreeNode[],
+  name: string
+): NoticeOrgTreeNode | null => {
+  for (const node of nodes) {
+    if (node.name === name) return node;
+    if (node.children?.length) {
+      const found = findOrgNodeByName(node.children, name);
+      if (found) return found;
+    }
+  }
+  return null;
+};
+
+/** 根据已选组织节点 + 群组条件计算人员并集 */
+export const getPersonnelIdsByConditions = (
+  orgNodeIds: Iterable<string>,
+  groupNames: Iterable<string>
+): string[] => {
+  const ids = new Set<string>();
+  for (const orgId of orgNodeIds) {
+    const node = findOrgNodeById(NOTICE_ORG_TREE, orgId);
+    if (!node) continue;
+    getPersonnelByOrgSubtree(node).forEach((p) => ids.add(p.id));
+  }
+  for (const groupName of groupNames) {
+    getPersonnelByGroup(groupName).forEach((p) => ids.add(p.id));
+  }
+  return Array.from(ids);
 };
 
 export const getPersonnelByGroup = (groupName: string): NoticePerson[] => {

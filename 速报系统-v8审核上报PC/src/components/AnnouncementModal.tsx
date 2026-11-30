@@ -1,6 +1,7 @@
 import React from 'react';
 import { Megaphone, X } from 'lucide-react';
 import type { NotificationItem } from '../types';
+import { ANNOUNCEMENT_URGENCY_META } from '../data/notifications';
 
 interface AnnouncementModalProps {
   notice: NotificationItem | null;
@@ -9,6 +10,8 @@ interface AnnouncementModalProps {
 
 export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({ notice, onClose }) => {
   if (!notice) return null;
+
+  const urgencyMeta = notice.urgency ? ANNOUNCEMENT_URGENCY_META[notice.urgency] : null;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
@@ -19,6 +22,11 @@ export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({ notice, on
               <Megaphone className="w-3 h-3" />
               <span>平台公告</span>
             </span>
+            {urgencyMeta && notice.urgency && (
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${urgencyMeta.tone}`}>
+                {notice.urgency}
+              </span>
+            )}
             <span className="text-xs text-slate-400 tabular-nums">{notice.time}</span>
           </div>
           <button

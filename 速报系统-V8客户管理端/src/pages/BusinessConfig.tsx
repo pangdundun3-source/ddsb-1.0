@@ -74,10 +74,8 @@ import { publishValueAddedClientStatus } from '../shared/valueAddedClientStatus'
 import {
   LINK_EXTRACT_PACKAGES,
   alignAiValueAddedList,
-  findLinkExtractAnchorItem,
   isLinkExtractCapabilityItem,
   isLinkExtractPackageActivatedForDisplay,
-  type LinkExtractPackageId,
 } from '../shared/valueAddedAiAlign';
 import {
   DEFAULT_LINK_FIELD_FEATURES,
@@ -1345,6 +1343,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
   });
   const [draggingFieldIndex, setDraggingFieldIndex] = useState<number | null>(null);
   const [fieldAddNotice, setFieldAddNotice] = useState('');
+  const [globalTemplatePickerOpen, setGlobalTemplatePickerOpen] = useState(false);
   const latestFieldRef = useRef<HTMLDivElement | null>(null);
   const [previewValues, setPreviewValues] = useState<Record<string, string>>({});
 
@@ -2908,7 +2907,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
   };
 
   const openPreviewItem = (item: ConfigModuleItem) => {
-    // 增值业务不提供详情弹窗，仅卡片展示与开通/启禁
+    // 增值业务不提供详情弹窗，仅卡片展示开通状态
     if (activeModule === 'value_added') return;
     // 审核流程走专用详情弹窗（与 MT 一致）
     if (activeModule === 'audit_flow') {
@@ -2987,7 +2986,17 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
     setFormFields(
       formTemplateType === '激活' ? copied : applyFixedFieldRule(copied)
     );
-    setFieldAddNotice(`已应用全局模板「${source.name}」的字段`);
+    setFieldAddNotice(`已复制「${source.name}」的字段`);
+  };
+
+  /** 清空字段，恢复为初始状态（报送保留固定字段骨架） */
+  const resetFormFieldsToInitial = () => {
+    const emptyFields =
+      formTemplateType === '激活'
+        ? []
+        : normalizeFixedFieldConstraints(applyFixedFieldRule([]));
+    setFormFields(emptyFields);
+    setFieldAddNotice('已清空字段，恢复为初始状态');
   };
 
   // Get active module title
@@ -3023,11 +3032,8 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
     return matchesQuery;
   });
 
-  const valueAddedSortRank = (item: ConfigModuleItem) => {
-    if (item.activatedStatus !== '已开通') return 2; // 未开通
-    if (item.status === '启用') return 0; // 启用
-    return 1; // 停用
-  };
+  const valueAddedSortRank = (item: ConfigModuleItem) =>
+    item.activatedStatus === '已开通' ? 0 : 1;
 
   const parseConfigTimeMs = (value?: string) => {
     if (!value) return 0;
@@ -3059,17 +3065,6 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
     activeModule === 'value_added'
       ? sortedConfigList.filter((item) => !isLinkExtractCapabilityItem(item))
       : sortedConfigList;
-
-  const handleToggleLinkExtractPackageStatus = (packageId: LinkExtractPackageId) => {
-    const list = dataStore.value_added || [];
-    if (!isLinkExtractPackageActivatedForDisplay(packageId, list)) {
-      alert('该增值业务属于“未开通”状态，无法进行启禁操作。如需开通请联系对应的销售人员！');
-      return;
-    }
-    const anchor = findLinkExtractAnchorItem(list, packageId);
-    if (!anchor) return;
-    void handleToggleStatus(anchor.id);
-  };
 
   const statsMetrics = (dataStore.stats_metric || []).filter(item => {
     if (metricCategoryFilter !== 'all' && item.metricCategory !== metricCategoryFilter) return false;
@@ -3619,11 +3614,8 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
       return;
     }
 
-    // Special constraint for value_added: Cannot toggle if not activated (未开通)
-    if (activeModule === 'value_added' && targetItem.activatedStatus === '未开通') {
-      alert('该增值业务属于“未开通”状态，无法进行启禁操作。如需开通请联系对应的销售人员！');
-      return;
-    }
+    // 增值业务申请页已去掉启禁，仅展示开通状态
+    if (activeModule === 'value_added') return;
 
     const newStatus = targetItem.status === '启用' ? '停用' : '启用';
     const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
@@ -4000,6 +3992,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
           : `新增模板「${formName.trim()}」已成功保存，当前为停用状态`
       );
     }
+    setGlobalTemplatePickerOpen(false);
     setIsTemplateDetailPageOpen(false);
     setEditingItem(null);
   };
@@ -4980,6 +4973,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                   onClick={() => {
                     setActiveModule(mod.id);
                     setSearchQuery('');
+                    setGlobalTemplatePickerOpen(false);
                     setIsTemplateDetailPageOpen(false);
                     if (onNavigatePage) {
                       onNavigatePage('business-config', mod.id);
@@ -5593,6 +5587,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          setGlobalTemplatePickerOpen(false);
                           setIsTemplateDetailPageOpen(false);
                           setEditingItem(null);
                         }}
@@ -5617,6 +5612,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          setGlobalTemplatePickerOpen(false);
                           setIsTemplateDetailPageOpen(false);
                           setEditingItem(null);
                         }}
@@ -5699,40 +5695,25 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                             <span>已配置字段</span>
                             <span className="text-[11px] font-medium text-gray-400">{formFields.length}</span>
                           </div>
-                          <div className="relative min-w-[168px]">
-                            <select
-                              value=""
-                              disabled={enabledGlobalTemplatesForDesigner.length === 0}
-                              onChange={(e) => {
-                                const id = e.target.value;
-                                if (!id) return;
-                                const standard = enabledGlobalTemplatesForDesigner.find((t) => t.id === id);
-                                if (!standard) return;
-                                applyGlobalTemplateFields(standard);
-                              }}
-                              title={
-                                enabledGlobalTemplatesForDesigner.length === 0
-                                  ? '全局配置暂无同类型启用模板'
-                                  : '从全局启用模板中选择并应用字段'
-                              }
-                              className={`w-full appearance-none pl-2 pr-7 py-1 rounded-md border text-xs font-medium transition-colors ${
-                                enabledGlobalTemplatesForDesigner.length === 0
-                                  ? 'border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed'
-                                  : 'border-blue-200 bg-white text-[#1E5ABB] hover:border-[#1E5ABB] cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-100'
-                              }`}
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setGlobalTemplatePickerOpen(true)}
+                              className="flex items-center gap-1.5 text-xs text-[#1E5ABB] hover:bg-blue-50 font-medium px-2 py-1 rounded-md border border-blue-200 bg-white transition-colors cursor-pointer"
+                              title="从全局启用模板中选择并复制字段"
                             >
-                              <option value="">
-                                {enabledGlobalTemplatesForDesigner.length === 0
-                                  ? '暂无全局启用模板'
-                                  : '使用全局标准模板'}
-                              </option>
-                              {enabledGlobalTemplatesForDesigner.map((t) => (
-                                <option key={t.id} value={t.id}>
-                                  {t.name}
-                                </option>
-                              ))}
-                            </select>
-                            <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <Wand2 className="w-3.5 h-3.5" />
+                              <span>使用全局标准模板</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={resetFormFieldsToInitial}
+                              className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 hover:bg-gray-100 font-medium px-2 py-1 rounded-md transition-colors cursor-pointer"
+                              title="清空当前字段，恢复为初始状态"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>清空</span>
+                            </button>
                           </div>
                         </div>
 
@@ -6754,19 +6735,10 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                     {LINK_EXTRACT_PACKAGES.map((pkg) => {
                       const list = dataStore.value_added || [];
                       const isActivated = isLinkExtractPackageActivatedForDisplay(pkg.id, list);
-                      const anchor = findLinkExtractAnchorItem(list, pkg.id);
-                      const isEnabled = isActivated && anchor?.status === '启用';
                       const desc = pkg.description;
-
-                      // 与其它增值卡片一致：未开通不置灰；已停用才深度置灰
-                      let cardClass = '';
-                      if (isEnabled) {
-                        cardClass = 'bg-white border-gray-200/80 hover:shadow-md hover:border-amber-300';
-                      } else if (!isActivated) {
-                        cardClass = 'bg-white border-gray-200/90 hover:shadow-sm hover:border-amber-200/60';
-                      } else {
-                        cardClass = 'bg-slate-100/90 border-slate-300/80 opacity-95 grayscale-[75%]';
-                      }
+                      const cardClass = isActivated
+                        ? 'bg-white border-gray-200/80 hover:shadow-md hover:border-amber-300'
+                        : 'bg-white border-gray-200/90 hover:shadow-sm hover:border-amber-200/60';
 
                       return (
                         <div
@@ -6776,63 +6748,20 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                           <div className="absolute -top-10 -right-10 w-28 h-28 bg-amber-500/5 rounded-full blur-xl group-hover:bg-amber-500/10 transition-all pointer-events-none" />
                           <div className="space-y-3">
                             <div className="flex items-start gap-3">
-                              <div
-                                className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-2xs ${
-                                  isEnabled || !isActivated
-                                    ? 'bg-[#FFFDF5] border-[#FDE68A]'
-                                    : 'bg-gray-200 border-gray-300'
-                                }`}
-                              >
-                                <Sparkles
-                                  className={`w-5 h-5 ${
-                                    isEnabled || !isActivated ? 'text-amber-600' : 'text-gray-400'
-                                  }`}
-                                />
+                              <div className="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-2xs bg-[#FFFDF5] border-[#FDE68A]">
+                                <Sparkles className="w-5 h-5 text-amber-600" />
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-start justify-between gap-2">
-                                  <h3
-                                    className={`font-bold text-sm truncate min-w-0 ${
-                                      isEnabled || !isActivated
-                                        ? 'text-gray-900 group-hover:text-[#1E5ABB]'
-                                        : 'text-gray-500'
-                                    }`}
-                                  >
+                                  <h3 className="font-bold text-sm truncate min-w-0 text-gray-900 group-hover:text-[#1E5ABB]">
                                     {pkg.title.replace(/套餐/g, '')}
                                   </h3>
                                   {isActivated ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleLinkExtractPackageStatus(pkg.id)}
-                                      title={
-                                        isEnabled
-                                          ? `点击停用「${pkg.title.replace(/套餐/g, '')}」`
-                                          : `点击启用「${pkg.title.replace(/套餐/g, '')}」`
-                                      }
-                                      className="cursor-pointer focus:outline-none flex items-center space-x-2 bg-white/90 hover:bg-white px-2.5 py-1 rounded-full border border-gray-200 shadow-2xs shrink-0 transition-all hover:scale-102"
-                                    >
-                                      <div
-                                        className={`w-7 h-3.5 flex items-center rounded-full p-0.5 transition-colors ${
-                                          isEnabled
-                                            ? 'bg-emerald-500 justify-end'
-                                            : 'bg-gray-300 justify-start'
-                                        }`}
-                                      >
-                                        <div className="w-2.5 h-2.5 bg-white rounded-full shadow-2xs" />
-                                      </div>
-                                      <span
-                                        className={`text-[11px] font-bold ${
-                                          isEnabled ? 'text-emerald-700' : 'text-gray-500'
-                                        }`}
-                                      >
-                                        {isEnabled ? '已启用' : '已停用'}
-                                      </span>
-                                    </button>
+                                    <div className="flex items-center space-x-1.5 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 text-emerald-700 text-[11px] font-bold shrink-0">
+                                      <span>已开通</span>
+                                    </div>
                                   ) : (
-                                    <div
-                                      className="flex items-center space-x-1.5 bg-gray-100 px-2.5 py-1 rounded-full border border-gray-200 text-gray-500 text-[11px] font-medium cursor-not-allowed shrink-0"
-                                      title="未开通业务不可进行启禁操作"
-                                    >
+                                    <div className="flex items-center space-x-1.5 bg-gray-100 px-2.5 py-1 rounded-full border border-gray-200 text-gray-500 text-[11px] font-medium shrink-0">
                                       <Lock className="w-3 h-3 text-gray-400" />
                                       <span>未开通</span>
                                     </div>
@@ -6848,24 +6777,12 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
 
                             <div className="space-y-1.5 pt-1">
                               <div className="text-[11px] font-bold text-gray-700 flex items-center space-x-1">
-                                <FileText
-                                  className={`w-3.5 h-3.5 ${
-                                    isEnabled || !isActivated ? 'text-amber-600' : 'text-gray-400'
-                                  }`}
-                                />
+                                <FileText className="w-3.5 h-3.5 text-amber-600" />
                                 <span>产品功能介绍</span>
                               </div>
-                              <div
-                                className={`p-3 rounded-lg border ${
-                                  isEnabled || !isActivated
-                                    ? 'bg-slate-50/80 border-slate-200/60'
-                                    : 'bg-gray-200/50 border-gray-200'
-                                }`}
-                              >
+                              <div className="p-3 rounded-lg border bg-slate-50/80 border-slate-200/60">
                                 <p
-                                  className={`text-xs leading-relaxed font-sans line-clamp-2 ${
-                                    isEnabled || !isActivated ? 'text-gray-700' : 'text-gray-500'
-                                  }`}
+                                  className="text-xs leading-relaxed font-sans line-clamp-2 text-gray-700"
                                   title={desc}
                                 >
                                   {desc}
@@ -6884,7 +6801,6 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                     })}
                     {valueAddedDisplayList.map((item) => {
                     const isActivated = item.activatedStatus === '已开通';
-                    const isEnabled = isActivated && item.status === '启用';
 
                     const IconComp = item.name.includes('首发') || item.name.includes('重复') || item.dictCode === 'VA_FIRST_DUPLICATE_IDENTIFY'
                       ? Layers
@@ -6898,15 +6814,9 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                       ? Info
                       : Sparkles;
 
-                    let cardClass = '';
-                    if (isEnabled) {
-                      cardClass = 'bg-white border-gray-200/80 hover:shadow-md hover:border-amber-300';
-                    } else if (!isActivated) {
-                      cardClass = 'bg-white border-gray-200/90 hover:shadow-sm hover:border-amber-200/60';
-                    } else {
-                      // 已开通但停用（禁用）：深度置灰，不透明度设为95%
-                      cardClass = 'bg-slate-100/90 border-slate-300/80 opacity-95 grayscale-[75%]';
-                    }
+                    const cardClass = isActivated
+                      ? 'bg-white border-gray-200/80 hover:shadow-md hover:border-amber-300'
+                      : 'bg-white border-gray-200/90 hover:shadow-sm hover:border-amber-200/60';
 
                     return (
                       <div
@@ -6917,44 +6827,22 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                         <div className="absolute -top-10 -right-10 w-28 h-28 bg-amber-500/5 rounded-full blur-xl group-hover:bg-amber-500/10 transition-all pointer-events-none" />
 
                         <div className="space-y-3">
-                          {/* Header: 图标 + 标题行（含开关）/ 标题下能力标签 */}
+                          {/* Header: 图标 + 标题行（开通状态）/ 标题下能力标签 */}
                           <div className="flex items-start gap-3">
-                            <div className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-2xs ${
-                              isEnabled || !isActivated
-                                ? 'bg-[#FFFDF5] border-[#FDE68A]'
-                                : 'bg-gray-200 border-gray-300'
-                            }`}>
-                              <IconComp className={`w-5 h-5 ${isEnabled || !isActivated ? 'text-amber-600' : 'text-gray-400'}`} />
+                            <div className="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-2xs bg-[#FFFDF5] border-[#FDE68A]">
+                              <IconComp className="w-5 h-5 text-amber-600" />
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-start justify-between gap-2">
-                                <h3 className={`font-bold text-sm min-w-0 truncate ${
-                                  isEnabled || !isActivated ? 'text-gray-900 group-hover:text-[#1E5ABB]' : 'text-gray-500'
-                                }`}>
+                                <h3 className="font-bold text-sm min-w-0 truncate text-gray-900 group-hover:text-[#1E5ABB]">
                                   {item.name}
                                 </h3>
                                 {isActivated ? (
-                                  <button
-                                    onClick={() => handleToggleStatus(item.id)}
-                                    title={item.status === '启用' ? '点击停用该增值业务' : '点击启用该增值业务'}
-                                    className="cursor-pointer focus:outline-none flex items-center space-x-2 bg-white/90 hover:bg-white px-2.5 py-1 rounded-full border border-gray-200 shadow-2xs shrink-0 transition-all hover:scale-102"
-                                  >
-                                    <div
-                                      className={`w-7 h-3.5 flex items-center rounded-full p-0.5 transition-colors ${
-                                        item.status === '启用' ? 'bg-emerald-500 justify-end' : 'bg-gray-300 justify-start'
-                                      }`}
-                                    >
-                                      <div className="w-2.5 h-2.5 bg-white rounded-full shadow-2xs"></div>
-                                    </div>
-                                    <span className={`text-[11px] font-bold ${item.status === '启用' ? 'text-emerald-700' : 'text-gray-500'}`}>
-                                      {item.status === '启用' ? '已启用' : '已停用'}
-                                    </span>
-                                  </button>
+                                  <div className="flex items-center space-x-1.5 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 text-emerald-700 text-[11px] font-bold shrink-0">
+                                    <span>已开通</span>
+                                  </div>
                                 ) : (
-                                  <div
-                                    className="flex items-center space-x-1.5 bg-gray-100 px-2.5 py-1 rounded-full border border-gray-200 text-gray-500 text-[11px] font-medium cursor-not-allowed shrink-0"
-                                    title="未开通业务不可进行启禁操作"
-                                  >
+                                  <div className="flex items-center space-x-1.5 bg-gray-100 px-2.5 py-1 rounded-full border border-gray-200 text-gray-500 text-[11px] font-medium shrink-0">
                                     <Lock className="w-3 h-3 text-gray-400" />
                                     <span>未开通</span>
                                   </div>
@@ -6966,20 +6854,12 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                           {/* Product Function Introduction */}
                           <div className="space-y-1.5 pt-1">
                             <div className="text-[11px] font-bold text-gray-700 flex items-center space-x-1">
-                              <FileText className={`w-3.5 h-3.5 ${isEnabled || !isActivated ? 'text-amber-600' : 'text-gray-400'}`} />
+                              <FileText className="w-3.5 h-3.5 text-amber-600" />
                               <span>产品功能介绍</span>
                             </div>
-                            <div
-                              className={`p-3 rounded-lg border ${
-                                isEnabled || !isActivated
-                                  ? 'bg-slate-50/80 border-slate-200/60'
-                                  : 'bg-gray-200/50 border-gray-200'
-                              }`}
-                            >
+                            <div className="p-3 rounded-lg border bg-slate-50/80 border-slate-200/60">
                               <p
-                                className={`text-xs leading-relaxed font-sans line-clamp-2 ${
-                                  isEnabled || !isActivated ? 'text-gray-700' : 'text-gray-500'
-                                }`}
+                                className="text-xs leading-relaxed font-sans line-clamp-2 text-gray-700"
                                 title={item.description || '暂无产品功能介绍说明'}
                               >
                                 {item.description || '暂无产品功能介绍说明'}
@@ -9632,35 +9512,25 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
 
                           <div className="px-3 py-2 bg-gray-50/80 border-b border-gray-100 flex items-center justify-between gap-2">
                             <span className="font-bold text-gray-800 text-xs">字段配置 ({formFields.length} 项)</span>
-                            <div className="relative min-w-[160px]">
-                              <select
-                                value=""
-                                disabled={enabledGlobalTemplatesForDesigner.length === 0}
-                                onChange={(e) => {
-                                  const id = e.target.value;
-                                  if (!id) return;
-                                  const standard = enabledGlobalTemplatesForDesigner.find((t) => t.id === id);
-                                  if (!standard) return;
-                                  applyGlobalTemplateFields(standard);
-                                }}
-                                className={`w-full appearance-none pl-2 pr-7 py-1 rounded border text-xs font-bold transition-colors ${
-                                  enabledGlobalTemplatesForDesigner.length === 0
-                                    ? 'border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed'
-                                    : 'border-blue-200 bg-blue-50 text-[#1E5ABB] cursor-pointer'
-                                }`}
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setGlobalTemplatePickerOpen(true)}
+                                className="flex items-center gap-1.5 text-xs text-[#1E5ABB] hover:bg-blue-50 font-bold px-2 py-1 rounded border border-blue-200 bg-white transition-colors cursor-pointer"
+                                title="从全局启用模板中选择并复制字段"
                               >
-                                <option value="">
-                                  {enabledGlobalTemplatesForDesigner.length === 0
-                                    ? '暂无全局启用模板'
-                                    : '使用全局标准模板'}
-                                </option>
-                                {enabledGlobalTemplatesForDesigner.map((t) => (
-                                  <option key={t.id} value={t.id}>
-                                    {t.name}
-                                  </option>
-                                ))}
-                              </select>
-                              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <Wand2 className="w-3.5 h-3.5" />
+                                <span>使用全局标准模板</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={resetFormFieldsToInitial}
+                                className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 hover:bg-gray-100 font-medium px-2 py-1 rounded transition-colors cursor-pointer"
+                                title="清空当前字段，恢复为初始状态"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>清空</span>
+                              </button>
                             </div>
                           </div>
 
@@ -9913,6 +9783,61 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {globalTemplatePickerOpen && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-6"
+          onClick={() => setGlobalTemplatePickerOpen(false)}
+        >
+          <div
+            className="w-full max-w-[440px] bg-white rounded-xl shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-gray-800">选择全局标准模板</div>
+                <div className="text-[11px] text-gray-400 mt-0.5">选择后将复制其字段到当前表单</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGlobalTemplatePickerOpen(false)}
+                className="w-7 h-7 shrink-0 rounded flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 cursor-pointer"
+              >
+                <WinCloseIcon className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-[360px] overflow-y-auto p-3 space-y-1.5">
+              {enabledGlobalTemplatesForDesigner.length === 0 ? (
+                <div className="py-10 text-center text-xs text-gray-400">
+                  暂无同类型已启用的全局模板
+                </div>
+              ) : (
+                enabledGlobalTemplatesForDesigner.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      applyGlobalTemplateFields(t);
+                      setGlobalTemplatePickerOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2.5 rounded-lg border border-gray-100 hover:border-blue-200 hover:bg-blue-50/60 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-gray-800 truncate">{t.name}</span>
+                      <span className="shrink-0 text-[10px] text-gray-400">
+                        {(Array.isArray(t.fields) ? t.fields.length : 0)} 个字段
+                      </span>
+                    </div>
+                    {t.description ? (
+                      <div className="mt-1 text-[11px] text-gray-400 line-clamp-2">{t.description}</div>
+                    ) : null}
+                  </button>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

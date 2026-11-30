@@ -94,13 +94,6 @@ export const LinkExtractCapabilityPicker: React.FC<Props> = ({
               className={pillClass(active, available)}
             >
               <span>{opt.label}</span>
-              <span
-                className={`shrink-0 text-[8px] font-bold leading-none ${
-                  !available ? 'text-gray-400' : active ? 'text-amber-200' : 'text-amber-600'
-                }`}
-              >
-                VIP
-              </span>
             </button>
           );
         })}

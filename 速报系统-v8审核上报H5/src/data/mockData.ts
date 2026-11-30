@@ -765,12 +765,12 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
   {
     id: 'notif_announcement_001',
     type: '平台公告',
+    urgency: '特急',
     title: '深化突发舆情“即报即审”与首发定标机制通知',
     content: '全面推行“1小时内初审、同源同地址线索首发标记”制度，请各网格员与审核员按规范及时填报核验。',
     time: '2026-11-10 09:20',
     isRead: false,
     publisher: '市委网信办',
-    priority: 'important',
   },
   {
     id: 'notif_todo_001',
@@ -852,12 +852,12 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
   {
     id: 'notif_announcement_004',
     type: '平台公告',
+    urgency: '紧急',
     title: '关于做好重点时段网络舆情值班值守的通知',
     content: '11月中下旬实行加强值班，请各单位落实人员并保持通讯畅通。',
     time: '2026-11-08 10:00',
     isRead: false,
     publisher: '市委网信办',
-    priority: 'important',
   },
   // —— 已读 ——
   {
@@ -875,13 +875,13 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
   {
     id: 'notif_announcement_002',
     type: '平台公告',
+    urgency: '普通',
     title: '“点点速报”网格员专属激活与角色配置指引',
     content: '系统已上线专属激活码通道，录入专属码可一键代入单位与角色信息，请基层网格员按指引完成实名激活。',
     time: '2026-11-06 09:00',
     isRead: true,
     readAt: '2026-11-06 09:15',
     publisher: '大数据中心',
-    priority: 'normal',
   },
   {
     id: 'notif_todo_003',
@@ -909,13 +909,13 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
   {
     id: 'notif_announcement_003',
     type: '平台公告',
+    urgency: '重要',
     title: '关于汛期舆情值班值守安排的通知',
     content: '7月20日至8月31日实行汛期24小时值班制度，请各单位落实值班人员并保持通讯畅通。',
     time: '2026-07-18 09:00',
     isRead: true,
     readAt: '2026-07-18 09:30',
     publisher: '市委网信办',
-    priority: 'normal',
   },
 ];
 

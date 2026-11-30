@@ -161,7 +161,6 @@ export default function App() {
           activePage={activePage}
           reportDetailSourcePage={reportDetailSourcePage}
           onNavigate={handleNavigate}
-          unreadCount={notifications.filter((n) => n.isUnread).length}
         />
       </div>
 

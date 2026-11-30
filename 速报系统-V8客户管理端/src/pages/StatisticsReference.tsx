@@ -313,7 +313,7 @@ const reportDonutBase: DonutItem[] = [
   { name: '累计采纳量', value: 9370, color: '#08B889' },
   { name: '审核中', value: 280, color: '#0284C7' },
   { name: '待审核', value: 380, color: '#9BA9BB' },
-  { name: '被驳回', value: 450, color: '#F04453' },
+  { name: '驳回整改量', value: 450, color: '#F04453' },
 ];
 
 /** 审核员环图按「审核动作」计次（一件上报多人处理可重复计数） */
@@ -1282,7 +1282,7 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
   const auditorCount = scopeFactor < 1 ? Math.max(4, Math.round(168 * scopeFactor)) : 168;
   const orgScopeLabel = selectedOrg
     ? getOrgById(INITIAL_ORG_NODES, selectedOrg)?.name || '指定组织节点'
-    : '全部组织节点';
+    : '台中市网信办';
   const periodPresetLabel =
     rangePreset === 'custom'
       ? `${PERIOD_LABELS[period]}（${startDate.replaceAll('/', '-')}~${endDate.replaceAll('/', '-')}）`
@@ -1441,7 +1441,7 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
         title: '报送统计',
         data: reportDonut,
         total: reportTotal,
-        centerLabel: '累计上报',
+        centerLabel: '累计报送量',
         unit: '件',
         footer: [
           { label: '整体采纳率', value: `${trendAgg.passRate}%`, color: '#08B889' },
@@ -1684,7 +1684,7 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-xs transition hover:text-slate-800"
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 shadow-2xs transition hover:text-slate-800"
               title="重置筛选"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -1790,7 +1790,7 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
             iconColor="#1D58C9"
             data={reportDonut}
             total={reportTotal}
-            centerLabel="累计上报"
+            centerLabel="累计报送量"
             footer={[
               { label: '整体采纳率', value: `${trendAgg.passRate}%`, color: '#08B889' },
               { label: '首审直通率', value: `${trendAgg.directRate}%`, color: '#1D58C9' },

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppNotification, IdentificationTag, SpeedReport } from '../types';
+import { AnnouncementUrgency, AppNotification, SpeedReport } from '../types';
 import {
   Bell,
   Megaphone,
@@ -8,8 +8,8 @@ import {
   Clock,
   CheckCheck,
   ChevronRight,
+  AlertTriangle,
 } from 'lucide-react';
-import { IdentificationBadge } from './IdentificationBadge';
 
 interface NotificationViewProps {
   notifications: AppNotification[];
@@ -89,9 +89,10 @@ interface CardView {
   badgeClass: string;
   badgeIcon: React.ReactNode;
   title: string;
-  identificationTag?: IdentificationTag;
+  urgency?: AnnouncementUrgency;
   summary: string;
   summaryClass: string;
+  timeoutTip?: string;
   actionText: string;
   actionClass: string;
   unreadBorder: string;
@@ -99,7 +100,14 @@ interface CardView {
 
 const TODO_TIMEOUT_TIP = '已超规定时限（30分钟），请尽快审核';
 
-/** 类型标签只保留三类：平台公告 / 待办通知 / 结果通知 */
+const ANNOUNCEMENT_URGENCY_META: Record<AnnouncementUrgency, string> = {
+  普通: 'text-slate-600 bg-slate-100 border-slate-200',
+  重要: 'text-[#1D4ED8] bg-[#DBEAFE] border-[#BFDBFE]',
+  紧急: 'text-[#C2410C] bg-[#FFEDD5] border-[#FED7AA]',
+  特急: 'text-[#B91C1C] bg-[#FEE2E2] border-[#FECACA]',
+};
+
+/** 类型标签：平台公告 / 待办通知 / 超时提醒 / 结果通知 */
 const getCardView = (notif: AppNotification, relatedReport?: SpeedReport): CardView => {
   if (notif.type === '平台公告') {
     return {
@@ -107,6 +115,7 @@ const getCardView = (notif: AppNotification, relatedReport?: SpeedReport): CardV
       badgeClass: 'bg-violet-50 text-violet-700 border-violet-200/80',
       badgeIcon: <Megaphone className="w-3 h-3" />,
       title: notif.title,
+      urgency: notif.urgency,
       summary: notif.content,
       summaryClass: 'text-slate-500',
       actionText: '查看公告',
@@ -126,7 +135,6 @@ const getCardView = (notif: AppNotification, relatedReport?: SpeedReport): CardV
       badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
       badgeIcon: <CheckCircle2 className="w-3 h-3" />,
       title: relatedReport?.title || notif.title,
-      identificationTag: relatedReport?.identificationTag,
       summary,
       summaryClass: isReject ? 'text-rose-600 font-medium' : 'text-slate-600',
       actionText: '查看速报详情',
@@ -135,20 +143,25 @@ const getCardView = (notif: AppNotification, relatedReport?: SpeedReport): CardV
     };
   }
 
-  // 待办通知（待审核数据）
+  const authorOrg =
+    notif.content?.trim() ||
+    (relatedReport ? `${relatedReport.author} · ${relatedReport.authorDept}` : notif.publisher || '待审核速报');
+  const isTimeout = notif.todoKind === 'timeout';
+
+  // 待办通知 / 超时提醒（标题=报送标题；摘要=报送人·组织；超时追加提示语）
   return {
-    badgeText: '待办通知',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/80',
-    badgeIcon: <Clock className="w-3 h-3" />,
+    badgeText: isTimeout ? '超时提醒' : '待办通知',
+    badgeClass: isTimeout
+      ? 'bg-[#FEE2E2] text-[#B91C1C] border-[#FECACA]'
+      : 'bg-amber-50 text-amber-700 border-amber-200/80',
+    badgeIcon: isTimeout ? <AlertTriangle className="w-3 h-3" /> : <Clock className="w-3 h-3" />,
     title: relatedReport?.title || notif.title,
-    identificationTag: relatedReport?.identificationTag,
-    summary:
-      notif.content?.trim() ||
-      (relatedReport ? `${relatedReport.author} · ${relatedReport.authorDept}` : notif.publisher || '待审核速报'),
+    summary: authorOrg,
     summaryClass: 'text-slate-500',
+    timeoutTip: isTimeout ? TODO_TIMEOUT_TIP : undefined,
     actionText: '进入审核处理',
-    actionClass: 'text-amber-700',
-    unreadBorder: 'border-amber-200',
+    actionClass: isTimeout ? 'text-[#B91C1C]' : 'text-amber-700',
+    unreadBorder: isTimeout ? 'border-rose-200' : 'border-amber-200',
   };
 };
 
@@ -194,29 +207,20 @@ export const NotificationView: React.FC<NotificationViewProps> = ({
               {view.badgeIcon}
               <span>{view.badgeText}</span>
             </span>
+            {view.urgency && (
+              <span
+                className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded border ${ANNOUNCEMENT_URGENCY_META[view.urgency]}`}
+              >
+                {view.urgency}
+              </span>
+            )}
             <span
-              className={`text-xs leading-snug truncate min-w-0 ${
-                notif.todoKind === 'timeout' ? 'max-w-[42%]' : 'flex-1'
-              } ${notif.isRead ? 'font-medium text-slate-600' : 'font-bold text-slate-900'}`}
+              className={`text-xs leading-snug truncate min-w-0 flex-1 ${
+                notif.isRead ? 'font-medium text-slate-600' : 'font-bold text-slate-900'
+              }`}
             >
               {view.title}
             </span>
-            {view.identificationTag && (
-              <IdentificationBadge tag={view.identificationTag} size="xs" className="shrink-0" />
-            )}
-            {notif.type === '待办通知' && notif.todoKind === 'timeout' && (
-              <>
-                <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded text-[#B91C1C] bg-[#FEE2E2] border border-[#FECACA]">
-                  超时提醒
-                </span>
-                <span
-                  className="text-[10px] font-medium text-[#DC2626] truncate min-w-0 flex-1"
-                  title={TODO_TIMEOUT_TIP}
-                >
-                  {TODO_TIMEOUT_TIP}
-                </span>
-              </>
-            )}
             <span className="shrink-0 w-3.5 h-3.5 mt-0.5 inline-flex items-center justify-center">
               {notif.isRead ? (
                 <Check className="w-3.5 h-3.5 text-slate-400" strokeWidth={2.5} aria-label="已读" />
@@ -225,12 +229,22 @@ export const NotificationView: React.FC<NotificationViewProps> = ({
               )}
             </span>
           </span>
-          <span
-            className={`block text-[11px] leading-relaxed line-clamp-2 ${
-              notif.isRead ? 'text-slate-500' : view.summaryClass
-            }`}
-          >
-            {view.summary}
+          <span className="flex items-center gap-1.5 min-w-0 text-[11px] leading-relaxed">
+            <span
+              className={`truncate min-w-0 ${
+                notif.isRead ? 'text-slate-500' : view.summaryClass
+              }`}
+            >
+              {view.summary}
+            </span>
+            {view.timeoutTip && (
+              <span
+                className="shrink-0 text-[10px] font-medium text-[#DC2626] truncate max-w-[55%]"
+                title={view.timeoutTip}
+              >
+                {view.timeoutTip}
+              </span>
+            )}
           </span>
         </button>
 

@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { ChevronRight, Inbox } from 'lucide-react';
 import type { NotificationItem } from '../types';
-import { NOTIFICATION_TYPE_META } from '../data/notifications';
+import {
+  ANNOUNCEMENT_URGENCY_META,
+  NOTIFICATION_TYPE_META,
+  TODO_TIMEOUT_TIP
+} from '../data/notifications';
 import { AnnouncementModal } from './AnnouncementModal';
-import { ReportOriginBadge } from './ReportOriginBadge';
 
 const MAX_VISIBLE = 4;
 
@@ -81,6 +84,11 @@ export const HomeNotificationPanel: React.FC<HomeNotificationPanelProps> = ({
         <ul className="divide-y divide-slate-100">
           {visible.map((item) => {
             const meta = NOTIFICATION_TYPE_META[item.type];
+            const isTimeoutTodo = item.type === 'todo' && item.todoKind === 'timeout';
+            const urgencyMeta =
+              item.type === 'platform_notice' && item.urgency
+                ? ANNOUNCEMENT_URGENCY_META[item.urgency]
+                : null;
             return (
               <li key={item.id}>
                 <button
@@ -91,19 +99,27 @@ export const HomeNotificationPanel: React.FC<HomeNotificationPanelProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 bg-[#2563EB]" aria-label="未读" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className={`text-[11px] font-semibold px-1.5 py-px rounded shrink-0 ${meta.tone}`}>
-                        {meta.label}
+                      <span
+                        className={`text-[11px] font-semibold px-1.5 py-px rounded shrink-0 ${
+                          isTimeoutTodo ? 'text-[#B91C1C] bg-[#FEE2E2]' : meta.tone
+                        }`}
+                      >
+                        {isTimeoutTodo ? '超时提醒' : meta.label}
                       </span>
+                      {urgencyMeta && item.urgency && (
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-px rounded border shrink-0 ${urgencyMeta.tone}`}
+                        >
+                          {item.urgency}
+                        </span>
+                      )}
                       <span className="text-xs truncate font-bold text-slate-900 group-hover:text-[#1E5ABB] transition-colors">
                         {item.title}
                       </span>
-                      {item.originLabel && item.originLabel !== '识别中' && (
-                        <ReportOriginBadge label={item.originLabel} size="sm" className="shrink-0" />
-                      )}
                     </div>
-                    <div className="mt-1 flex items-center gap-3 text-xs">
+                    <div className="mt-1 flex items-center gap-2 text-xs min-w-0">
                       <span
-                        className={`truncate flex-1 ${
+                        className={`truncate min-w-0 ${
                           item.contentHighlight || item.resultKind === 'rejected'
                             ? 'text-[#DC2626] font-medium'
                             : 'text-slate-500'
@@ -112,7 +128,17 @@ export const HomeNotificationPanel: React.FC<HomeNotificationPanelProps> = ({
                       >
                         {item.content}
                       </span>
-                      <span className="shrink-0 text-[11px] text-slate-400 tabular-nums">{item.time.slice(5)}</span>
+                      {isTimeoutTodo && (
+                        <span
+                          className="shrink-0 text-[11px] font-medium text-[#DC2626] truncate max-w-[48%]"
+                          title={TODO_TIMEOUT_TIP}
+                        >
+                          {TODO_TIMEOUT_TIP}
+                        </span>
+                      )}
+                      <span className="ml-auto shrink-0 text-[11px] text-slate-400 tabular-nums">
+                        {item.time.slice(5)}
+                      </span>
                     </div>
                   </div>
                 </button>

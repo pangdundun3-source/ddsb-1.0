@@ -1,10 +1,17 @@
 import React from 'react';
-import { AppNotification } from '../types';
+import { AnnouncementUrgency, AppNotification } from '../types';
 import { DetailBottomSheet } from './DetailBottomSheet';
 import {
   Megaphone,
   Building2,
 } from 'lucide-react';
+
+const ANNOUNCEMENT_URGENCY_META: Record<AnnouncementUrgency, string> = {
+  普通: 'text-slate-600 bg-slate-100 border-slate-200',
+  重要: 'text-[#1D4ED8] bg-[#DBEAFE] border-[#BFDBFE]',
+  紧急: 'text-[#C2410C] bg-[#FFEDD5] border-[#FED7AA]',
+  特急: 'text-[#B91C1C] bg-[#FEE2E2] border-[#FECACA]',
+};
 
 interface AnnouncementDetailViewProps {
   announcement: AppNotification;
@@ -97,11 +104,18 @@ export const AnnouncementDetailView: React.FC<AnnouncementDetailViewProps> = ({
             <Megaphone className="w-32 h-32" />
           </div>
 
-          <div className="flex items-center justify-between relative z-10">
+          <div className="flex items-center gap-1.5 relative z-10 flex-wrap">
             <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-blue-500/30 text-blue-100 border border-blue-400/30 text-[10px] font-bold">
               <Megaphone className="w-3 h-3 text-blue-200" />
               <span>官方公告通知</span>
             </div>
+            {announcement.urgency && (
+              <span
+                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${ANNOUNCEMENT_URGENCY_META[announcement.urgency]}`}
+              >
+                {announcement.urgency}
+              </span>
+            )}
           </div>
 
           <h1 className="text-sm font-bold leading-snug text-white tracking-wide relative z-10">

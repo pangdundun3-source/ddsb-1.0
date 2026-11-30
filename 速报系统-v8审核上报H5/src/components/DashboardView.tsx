@@ -6,12 +6,21 @@ import {
   Megaphone,
   Clock,
   CheckCircle2,
+  AlertTriangle,
   X,
 } from 'lucide-react';
 import { REPORT_TEMPLATES } from '../data/mockData';
 import { isTemplateBlockedByExternalAudit } from '../shared/valueAddedAccess';
-import { UserProfile, AppNotification, SpeedReport } from '../types';
-import { IdentificationBadge } from './IdentificationBadge';
+import { AnnouncementUrgency, UserProfile, AppNotification, SpeedReport } from '../types';
+
+const TODO_TIMEOUT_TIP = '已超规定时限（30分钟），请尽快审核';
+
+const ANNOUNCEMENT_URGENCY_META: Record<AnnouncementUrgency, string> = {
+  普通: 'text-slate-600 bg-slate-100 border-slate-200',
+  重要: 'text-[#1D4ED8] bg-[#DBEAFE] border-[#BFDBFE]',
+  紧急: 'text-[#C2410C] bg-[#FFEDD5] border-[#FED7AA]',
+  特急: 'text-[#B91C1C] bg-[#FEE2E2] border-[#FECACA]',
+};
 
 interface DashboardViewProps {
   user: UserProfile;
@@ -56,14 +65,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       };
     }
     if (notif.type === '待办通知') {
+      const isTimeout = notif.todoKind === 'timeout';
       return {
-        badgeText: '待办通知',
-        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/80',
-        iconBg: 'bg-amber-50 border-amber-100 text-amber-600',
-        icon: <Clock className="w-3.5 h-3.5" />,
+        badgeText: isTimeout ? '超时提醒' : '待办通知',
+        badgeClass: isTimeout
+          ? 'bg-[#FEE2E2] text-[#B91C1C] border-[#FECACA]'
+          : 'bg-amber-50 text-amber-700 border-amber-200/80',
+        iconBg: isTimeout
+          ? 'bg-[#FEE2E2] border-[#FECACA] text-[#B91C1C]'
+          : 'bg-amber-50 border-amber-100 text-amber-600',
+        icon: isTimeout ? <AlertTriangle className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />,
         actionText: '进入审核',
-        actionColor: 'text-amber-600',
-        hoverBorder: 'hover:border-amber-300',
+        actionColor: isTimeout ? 'text-[#B91C1C]' : 'text-amber-600',
+        hoverBorder: isTimeout ? 'hover:border-rose-300' : 'hover:border-amber-300',
       };
     }
     return {
@@ -100,7 +114,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Optimized Home Message Card (Aligned with NotificationView Design + Dismiss) */}
       {latestNotification && (() => {
         const meta = getNoticeMeta(latestNotification);
-        const relatedTag = reports.find((r) => r.id === latestNotification.relatedReportId)?.identificationTag;
+        const isTimeout =
+          latestNotification.type === '待办通知' && latestNotification.todoKind === 'timeout';
         return (
           <div
             onClick={() => {
@@ -114,33 +129,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               latestNotification.isRead ? 'border-slate-200/80 text-slate-700' : 'border-blue-200 text-slate-800'
             }`}
           >
-            {/* Row 1: Badge + Title + Origin + 超时提醒 + Unread Indicator + Close Button */}
+            {/* Row 1: 类型标签 + 紧急程度 + 标题 + 未读 + 关闭 */}
             <div className="flex items-center gap-1.5 min-w-0">
               <span className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${meta.badgeClass}`}>
                 {meta.icon}
                 <span>{meta.badgeText}</span>
               </span>
-              <h4
-                className={`text-xs font-bold text-slate-900 leading-snug truncate min-w-0 ${
-                  latestNotification.todoKind === 'timeout' ? 'max-w-[40%]' : 'flex-1'
-                }`}
-              >
+              {latestNotification.type === '平台公告' && latestNotification.urgency && (
+                <span
+                  className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded border ${ANNOUNCEMENT_URGENCY_META[latestNotification.urgency]}`}
+                >
+                  {latestNotification.urgency}
+                </span>
+              )}
+              <h4 className="text-xs font-bold text-slate-900 leading-snug truncate min-w-0 flex-1">
                 {latestNotification.title}
               </h4>
-              {relatedTag && <IdentificationBadge tag={relatedTag} size="xs" className="shrink-0" />}
-              {latestNotification.type === '待办通知' && latestNotification.todoKind === 'timeout' && (
-                <>
-                  <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded text-[#B91C1C] bg-[#FEE2E2] border border-[#FECACA]">
-                    超时提醒
-                  </span>
-                  <span
-                    className="text-[10px] font-medium text-[#DC2626] truncate min-w-0 flex-1"
-                    title="已超规定时限（30分钟），请尽快审核"
-                  >
-                    已超规定时限（30分钟），请尽快审核
-                  </span>
-                </>
-              )}
               {!latestNotification.isRead && (
                 <span className="shrink-0 w-2 h-2 rounded-full bg-blue-600 ring-2 ring-blue-100" />
               )}
@@ -159,9 +163,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               )}
             </div>
 
-            {/* Row 2: Content Summary */}
-            <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-              {latestNotification.content}
+            {/* Row 2: 摘要；超时类追加提示语 */}
+            <p className="flex items-center gap-1.5 text-[11px] text-slate-500 leading-relaxed min-w-0">
+              <span className="truncate min-w-0">{latestNotification.content}</span>
+              {isTimeout && (
+                <span
+                  className="shrink-0 text-[10px] font-medium text-[#DC2626] truncate max-w-[55%]"
+                  title={TODO_TIMEOUT_TIP}
+                >
+                  {TODO_TIMEOUT_TIP}
+                </span>
+              )}
             </p>
 
             {/* Row 3: Time at bottom-left + Action link at bottom-right */}

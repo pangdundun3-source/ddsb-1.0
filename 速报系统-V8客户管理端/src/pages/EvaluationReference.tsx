@@ -509,6 +509,11 @@ const sectionClass = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-[0
 export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   const [tab, setTab] = useState<EvalTab>(() => readEvalHash().tab);
   const [perspective, setPerspective] = useState<Perspective>(() => readEvalHash().perspective);
+  /** 草稿：点选周期只改 UI；点「查询」后与组织筛选一并生效 */
+  const [draftRangePreset, setDraftRangePreset] = useState<RangePreset>('d7');
+  const [draftPeriod, setDraftPeriod] = useState<Period>('day');
+  const [draftStartDate, setDraftStartDate] = useState(toSlashDate(PRESET_RANGES.d7.start));
+  const [draftEndDate, setDraftEndDate] = useState(toSlashDate(PRESET_RANGES.d7.end));
   const [rangePreset, setRangePreset] = useState<RangePreset>('d7');
   /** 趋势/明细粒度：预设固定按日；自定义跟弹窗所选 按日/周/月/季/年 */
   const [period, setPeriod] = useState<Period>('day');
@@ -516,6 +521,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   const [endDate, setEndDate] = useState(toSlashDate(PRESET_RANGES.d7.end));
   const [customFieldKey, setCustomFieldKey] = useState(0);
   /** 左侧组织树草稿；点「查询」后写入 appliedOrgFilter 生效 */
+  /** null = 根节点「台中市网信办」总数据（默认） */
   const [draftOrgFilter, setDraftOrgFilter] = useState<string | null>(null);
   const [appliedOrgFilter, setAppliedOrgFilter] = useState<string | null>(null);
   const [personGroupFilter, setPersonGroupFilter] = useState<string[]>([]);
@@ -566,6 +572,9 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       setPeriod('day');
       setStartDate(toSlashDate(PRESET_RANGES[rangePreset].start));
       setEndDate(toSlashDate(PRESET_RANGES[rangePreset].end));
+      setDraftPeriod('day');
+      setDraftStartDate(toSlashDate(PRESET_RANGES[rangePreset].start));
+      setDraftEndDate(toSlashDate(PRESET_RANGES[rangePreset].end));
     }
     setStatsUpdatedAt(formatStatsClock());
     showToast('统计数据已刷新');
@@ -573,12 +582,20 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   };
 
   const handleQuery = () => {
+    setRangePreset(draftRangePreset);
+    setPeriod(draftPeriod);
+    setStartDate(draftStartDate);
+    setEndDate(draftEndDate);
     setAppliedOrgFilter(draftOrgFilter);
     setStatsUpdatedAt(formatStatsClock());
     showToast('查询完成，考核结果已更新');
   };
 
   const resetFilters = () => {
+    setDraftRangePreset('d7');
+    setDraftPeriod('day');
+    setDraftStartDate(toSlashDate(PRESET_RANGES.d7.start));
+    setDraftEndDate(toSlashDate(PRESET_RANGES.d7.end));
     setRangePreset('d7');
     setPeriod('day');
     setStartDate(toSlashDate(PRESET_RANGES.d7.start));
@@ -590,29 +607,30 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
     setAuditorSort('audited');
     setOrgSort('total');
     setGroupSort('total');
+    setCustomFieldKey((key) => key + 1);
     setStatsUpdatedAt(formatStatsClock());
     showToast('筛选条件已重置');
   };
 
   const handleRangePresetChange = (next: RangePreset) => {
-    setRangePreset(next);
+    setDraftRangePreset(next);
     if (next === 'custom') {
-      setPeriod('day');
-      setStartDate(toSlashDate(PRESET_RANGES.d7.start));
-      setEndDate(toSlashDate(PRESET_RANGES.d7.end));
+      setDraftPeriod('day');
+      setDraftStartDate(toSlashDate(PRESET_RANGES.d7.start));
+      setDraftEndDate(toSlashDate(PRESET_RANGES.d7.end));
       setCustomFieldKey((key) => key + 1);
       return;
     }
-    setPeriod('day');
-    setStartDate(toSlashDate(PRESET_RANGES[next].start));
-    setEndDate(toSlashDate(PRESET_RANGES[next].end));
+    setDraftPeriod('day');
+    setDraftStartDate(toSlashDate(PRESET_RANGES[next].start));
+    setDraftEndDate(toSlashDate(PRESET_RANGES[next].end));
   };
 
   const handleCustomModeChange = (mode: 'range' | 'week' | 'month' | 'quarter' | 'year') => {
     const nextPeriod = panelModeToPeriod(mode);
-    setPeriod(nextPeriod);
-    setStartDate(toSlashDate(PERIOD_DEFAULTS[nextPeriod].start));
-    setEndDate(toSlashDate(PERIOD_DEFAULTS[nextPeriod].end));
+    setDraftPeriod(nextPeriod);
+    setDraftStartDate(toSlashDate(PERIOD_DEFAULTS[nextPeriod].start));
+    setDraftEndDate(toSlashDate(PERIOD_DEFAULTS[nextPeriod].end));
   };
 
   const customModeDefaultRanges = {
@@ -1100,7 +1118,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                 type="button"
                 onClick={() => handleRangePresetChange(key)}
                 className={`min-h-7 cursor-pointer rounded-xl px-3 py-1 text-xs transition select-none ${
-                  rangePreset === key
+                  draftRangePreset === key
                     ? 'bg-white font-semibold text-[#1B5BD6] shadow-xs'
                     : 'font-normal text-slate-700 hover:text-slate-900'
                 }`}
@@ -1110,26 +1128,26 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
             ))}
           </div>
 
-          {rangePreset === 'custom' ? (
+          {draftRangePreset === 'custom' ? (
             <DateRangeField
               key={customFieldKey}
-              startValue={toDashDate(startDate)}
-              endValue={toDashDate(endDate)}
+              startValue={toDashDate(draftStartDate)}
+              endValue={toDashDate(draftEndDate)}
               unitRangeSelect
               maxDate={EVAL_MAX_DATE}
-              maxUnitSpan={PERIOD_MAX_POINTS[period]}
-              onStartChange={(value) => setStartDate(toSlashDate(value))}
-              onEndChange={(value) => setEndDate(toSlashDate(value))}
+              maxUnitSpan={PERIOD_MAX_POINTS[draftPeriod]}
+              onStartChange={(value) => setDraftStartDate(toSlashDate(value))}
+              onEndChange={(value) => setDraftEndDate(toSlashDate(value))}
               onModeChange={handleCustomModeChange}
               modeDefaultRanges={customModeDefaultRanges}
-              activeMode={period === 'day' ? 'range' : period}
+              activeMode={draftPeriod === 'day' ? 'range' : draftPeriod}
               rangeModeLabel="按日"
               title="自定义统计周期"
               className="min-w-[260px]"
             />
           ) : (
             <span className="inline-flex min-h-8 items-center rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-600 tabular-nums">
-              {startDate} ~ {endDate}
+              {draftStartDate} ~ {draftEndDate}
             </span>
           )}
 
@@ -1148,7 +1166,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
           <button
             type="button"
             onClick={resetFilters}
-            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-xs transition hover:text-slate-800"
+            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 shadow-2xs transition hover:text-slate-800"
             title="重置筛选"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -1190,7 +1208,11 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                 <h2 className="text-sm font-bold text-slate-800">考核指标</h2>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600">
                   <Globe2 className="h-3.5 w-3.5 text-[#1D58C9]" />
-                  <span className="font-semibold text-slate-800">全域参评组织节点</span>
+                  <span className="font-semibold text-slate-800">
+                    {appliedOrgFilter
+                      ? `${INITIAL_ORG_NODES.find((n) => n.id === appliedOrgFilter)?.name || '指定组织'} · 参评组织`
+                      : '台中市网信办 · 参评组织'}
+                  </span>
                   <strong className="font-mono text-sm font-bold text-[#1D58C9]">28</strong>
                   <span className="text-slate-400">个</span>
                   <span className="mx-0.5 text-slate-300">·</span>

@@ -1,10 +1,21 @@
-import type { NotificationItem, NotificationType } from '../types';
+import type { AnnouncementUrgency, NotificationItem, NotificationType } from '../types';
 
 export const NOTIFICATION_TYPE_META: Record<NotificationType, { label: string; tone: string; actionText: string }> = {
   platform_notice: { label: '平台公告', tone: 'text-[#7E22CE] bg-[#F3E8FF]', actionText: '查看公告' },
   todo: { label: '待办通知', tone: 'text-[#B45309] bg-[#FEF3C7]', actionText: '进入审核处理' },
   result: { label: '结果通知', tone: 'text-[#047857] bg-[#ECFDF5]', actionText: '查看速报详情' }
 };
+
+/** 平台公告紧急程度样式 */
+export const ANNOUNCEMENT_URGENCY_META: Record<AnnouncementUrgency, { tone: string }> = {
+  普通: { tone: 'text-slate-600 bg-slate-100 border-slate-200' },
+  重要: { tone: 'text-[#1D4ED8] bg-[#DBEAFE] border-[#BFDBFE]' },
+  紧急: { tone: 'text-[#C2410C] bg-[#FFEDD5] border-[#FED7AA]' },
+  特急: { tone: 'text-[#B91C1C] bg-[#FEE2E2] border-[#FECACA]' }
+};
+
+/** 超时催办待办：列表第二行追加的提示语 */
+export const TODO_TIMEOUT_TIP = '已超规定时限（30分钟），请尽快审核';
 
 /** 已读消息仅展示近 1 年 */
 export const READ_RETENTION_DAYS = 365;
@@ -31,6 +42,7 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-u1',
     type: 'platform_notice',
+    urgency: '特急',
     title: '深化突发舆情“即报即审”与首发定标机制通知',
     content: '全面推行“1小时内初审、同源同地址线索首发标记”制度，请各网格员与审核员按规范及时填报核验。',
     time: '2026-11-10 09:20',
@@ -117,6 +129,7 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-u6',
     type: 'platform_notice',
+    urgency: '紧急',
     title: '关于做好重点时段网络舆情值班值守的通知',
     content: '11月中下旬实行加强值班，请各单位落实人员并保持通讯畅通。',
     time: '2026-11-08 10:00',
@@ -140,6 +153,7 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-r2',
     type: 'platform_notice',
+    urgency: '普通',
     title: '“点点速报”网格员专属激活与角色配置指引',
     content: '系统已上线专属激活码通道，录入专属码可一键代入单位与角色信息，请基层网格员按指引完成实名激活。',
     time: '2026-11-06 09:00',
@@ -185,6 +199,7 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-r6',
     type: 'platform_notice',
+    urgency: '重要',
     title: '关于汛期舆情值班值守安排的通知',
     content: '7月20日至8月31日实行汛期24小时值班制度，请各单位落实值班人员并保持通讯畅通。',
     time: '2026-07-18 09:00',

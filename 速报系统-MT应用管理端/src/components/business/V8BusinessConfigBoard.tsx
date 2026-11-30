@@ -1996,11 +1996,12 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
     !!item &&
     ((item.name || '').includes('外部审核') || item.dictCode === 'VA_EXTERNAL_CONTACT_AUDIT');
 
-  /** 应用端「开通」态：未开通仍拦截模式一/二与模板关联；已开通后机构停用只控 PC/H5 入口，配置不锁 */
+  /** 应用端「开通」态：新增/编辑可选模式一/二；启停模式一/二流程仍需已开通 */
   const isExternalAuditProvisioned = (dataStore.value_added || []).some(
     (item) => isExternalAuditValueAddedItem(item) && item.activatedStatus === '已开通'
   );
-  const isExternalAuditModeLocked = !isGlobalScope && !isExternalAuditProvisioned;
+  /** 未开通时：列表启停模式一/二仍拦截；新建保存不拦截 */
+  const isExternalAuditEnableLocked = !isGlobalScope && !isExternalAuditProvisioned;
   const isExternalDependentAuditFlowMode = (mode: 'adaptive' | 'max_n' | 'direct') =>
     mode === 'adaptive' || mode === 'max_n';
 
@@ -2046,11 +2047,6 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
       report_template: nextTemplates
     };
   };
-  const isAuditFlowSaveLocked =
-    (modalModuleOverride || activeModule) === 'audit_flow' &&
-    isExternalAuditModeLocked &&
-    isExternalDependentAuditFlowMode(formFlowMode);
-
   const handleSelectFlowMode = (mode: 'adaptive' | 'max_n' | 'direct', keepCurrentNameAndDesc = false) => {
     if (mode === formFlowMode) return;
     flowModeDraftsRef.current[formFlowMode] = {
@@ -3140,7 +3136,7 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
     ) {
       const mode = resolveMtAuditFlowMode(targetItem);
       if (!isExternalAuditProvisioned && isExternalDependentAuditFlowMode(mode)) {
-        await alertDialog('未开通外部审核功能，该 VIP 流程所依赖的外部审核暂不可用，暂时无法启用。请先开通外部审核后再启用。');
+        await alertDialog('未开通外部审核功能，模式一/二审核流程暂不可启用。请先开通外部审核后再启用。');
         return;
       }
     }
@@ -3900,11 +3896,16 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
     }
 
     if (activeModule === 'audit_flow') {
+      // 模式一/二可正常新增；启停仍受外部审核开通约束（含表单内直接设为启用）
       if (
-        isExternalAuditModeLocked &&
-        isExternalDependentAuditFlowMode(formFlowMode)
+        !isGlobalScope &&
+        !isExternalAuditProvisioned &&
+        isExternalDependentAuditFlowMode(formFlowMode) &&
+        formScoreStatus === '启用'
       ) {
-        await alertDialog('未开通外部审核功能，该模式所依赖的外部审核暂不可用，暂时无法使用。');
+        await alertDialog(
+          '未开通外部审核功能，模式一/二审核流程暂不可启用。可先保存为停用，开通外部审核后再启用。'
+        );
         return;
       }
 
@@ -4925,14 +4926,14 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
                                   disabled={
                                     (isGlobalScope && Boolean(item.isDefault)) ||
                                     (!isEnabled &&
-                                      isExternalAuditModeLocked &&
+                                      isExternalAuditEnableLocked &&
                                       isExternalDependentAuditFlowMode(resolveMtAuditFlowMode(item)))
                                   }
                                   onClick={() => handleToggleStatus(item.id)}
                                   className={`relative inline-flex h-6 items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none select-none text-[11px] font-medium ${
                                     (isGlobalScope && item.isDefault) ||
                                     (!isEnabled &&
-                                      isExternalAuditModeLocked &&
+                                      isExternalAuditEnableLocked &&
                                       isExternalDependentAuditFlowMode(resolveMtAuditFlowMode(item)))
                                       ? 'opacity-60 cursor-not-allowed'
                                       : 'cursor-pointer'
@@ -4945,9 +4946,9 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
                                     isGlobalScope && item.isDefault
                                       ? '系统默认审核流程不支持启停'
                                       : !isEnabled &&
-                                          isExternalAuditModeLocked &&
+                                          isExternalAuditEnableLocked &&
                                           isExternalDependentAuditFlowMode(resolveMtAuditFlowMode(item))
-                                        ? '未开通外部审核，VIP 流程暂不可启用'
+                                        ? '未开通外部审核，模式一/二流程暂不可启用'
                                       : isEnabled
                                         ? '当前已生效，点击停用'
                                         : '点击启用此审核流程'
@@ -4970,15 +4971,6 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
                               <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded border shrink-0 ${modeBadge.className}`}>
                                 {modeBadge.label}
                               </span>
-                              {!isGlobalScope &&
-                                (item.flowMode === 'adaptive' ||
-                                  item.flowMode === 'max_n' ||
-                                  (!item.flowMode &&
-                                    (item.name.includes('逐级') || item.name.includes('最多')))) && (
-                                <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold rounded border shrink-0 bg-amber-50 text-amber-700 border-amber-200 leading-none">
-                                  VIP
-                                </span>
-                              )}
                               <span className="text-[11px] text-gray-400 font-mono tracking-tight ml-auto shrink-0">
                                 {item.updateTime || '2023-10-05 10:00:00'}
                               </span>
@@ -6920,92 +6912,46 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <button
                         type="button"
-                        title={
-                          isExternalAuditModeLocked
-                            ? '未开通外部审核功能，该模式所依赖的外部审核暂不可用，暂时无法使用。'
-                            : undefined
-                        }
                         onClick={() => handleSelectFlowMode('adaptive')}
-                        className={`rounded-xl p-3.5 text-left transition-all flex flex-col justify-between cursor-pointer ${
+                        className={`rounded-xl p-3.5 text-left transition-all flex flex-col justify-between cursor-pointer bg-white ${
                           formFlowMode === 'adaptive'
-                            ? `border-2 border-[#1677ff] shadow-xs ${isExternalAuditModeLocked ? 'bg-gray-50' : 'bg-white'}`
-                            : isExternalAuditModeLocked
-                            ? 'border border-gray-200 opacity-55 bg-gray-50 hover:border-gray-300'
-                            : 'border border-gray-200 hover:border-gray-300 bg-white'
+                            ? 'border-2 border-[#1677ff] shadow-xs'
+                            : 'border border-gray-200 hover:border-gray-300'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5 gap-2">
-                          <span className={`inline-flex items-center gap-1.5 text-xs font-bold min-w-0 ${isExternalAuditModeLocked ? 'text-gray-500' : 'text-gray-900'}`}>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold min-w-0 text-gray-900">
                             <span className="truncate">模式一: 逐级审核</span>
-                            {!isGlobalScope && (
-                              <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-bold bg-amber-50 text-amber-700 border border-amber-200 leading-none">
-                                VIP
-                              </span>
-                            )}
                           </span>
-                          {isExternalAuditModeLocked ? (
-                            <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-gray-100 text-gray-500 border border-gray-200 shrink-0">
-                              暂不可用
-                            </span>
-                          ) : (
-                            <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-emerald-50 text-emerald-600 border border-emerald-200 shrink-0">
-                              推荐
-                            </span>
-                          )}
+                          <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-emerald-50 text-emerald-600 border border-emerald-200 shrink-0">
+                            推荐
+                          </span>
                         </div>
                         <p className="text-xs text-gray-500 leading-relaxed">
                           沿组织树逐级向上传递复核，最终由总机构终审并评分（自适应组织深度）。
                         </p>
-                        {isExternalAuditModeLocked && (
-                          <p className="text-[11px] text-amber-700 leading-relaxed mt-2 pt-2 border-t border-amber-100/80">
-                            未开通外部审核功能，该模式所依赖的外部审核暂不可用，暂时无法使用。
-                          </p>
-                        )}
                       </button>
 
                       <button
                         type="button"
-                        title={
-                          isExternalAuditModeLocked
-                            ? '未开通外部审核功能，该模式所依赖的外部审核暂不可用，暂时无法使用。'
-                            : undefined
-                        }
                         onClick={() => handleSelectFlowMode('max_n')}
-                        className={`rounded-xl p-3.5 text-left cursor-pointer transition-all flex flex-col justify-between ${
+                        className={`rounded-xl p-3.5 text-left cursor-pointer transition-all flex flex-col justify-between bg-white ${
                           formFlowMode === 'max_n'
-                            ? `border-2 border-[#1677ff] shadow-xs ${isExternalAuditModeLocked ? 'bg-gray-50' : 'bg-white'}`
-                            : isExternalAuditModeLocked
-                            ? 'border border-gray-200 opacity-55 bg-gray-50 hover:border-gray-300'
-                            : 'border border-gray-200 hover:border-gray-300 bg-white'
+                            ? 'border-2 border-[#1677ff] shadow-xs'
+                            : 'border border-gray-200 hover:border-gray-300'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5 gap-2">
-                          <span className={`inline-flex items-center gap-1.5 text-xs font-bold min-w-0 ${isExternalAuditModeLocked ? 'text-gray-500' : 'text-gray-900'}`}>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold min-w-0 text-gray-900">
                             <span className="truncate">模式二: 最多N级审核</span>
-                            {!isGlobalScope && (
-                              <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-bold bg-amber-50 text-amber-700 border border-amber-200 leading-none">
-                                VIP
-                              </span>
-                            )}
                           </span>
-                          {isExternalAuditModeLocked ? (
-                            <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-gray-100 text-gray-500 border border-gray-200 shrink-0">
-                              暂不可用
-                            </span>
-                          ) : (
-                            <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-amber-50 text-amber-600 border border-amber-200 shrink-0">
-                              上限截断
-                            </span>
-                          )}
+                          <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-amber-50 text-amber-600 border border-amber-200 shrink-0">
+                            上限截断
+                          </span>
                         </div>
                         <p className="text-xs text-gray-500 leading-relaxed">
                           提报后至多经过 {formFlowDepth || 3} 级外部组织节点，超出部分直接穿透至总机构。
                         </p>
-                        {isExternalAuditModeLocked && (
-                          <p className="text-[11px] text-amber-700 leading-relaxed mt-2 pt-2 border-t border-amber-100/80">
-                            未开通外部审核功能，该模式所依赖的外部审核暂不可用，暂时无法使用。
-                          </p>
-                        )}
                       </button>
 
                       <button
@@ -8464,17 +8410,7 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={isAuditFlowSaveLocked}
-                  title={
-                    isAuditFlowSaveLocked
-                      ? '未开通外部审核功能，该模式所依赖的外部审核暂不可用，暂时无法使用。'
-                      : undefined
-                  }
-                  className={`px-4 py-1.5 rounded font-bold ${
-                    isAuditFlowSaveLocked
-                      ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                      : 'bg-[#1E5ABB] text-white hover:bg-[#134092] cursor-pointer'
-                  }`}
+                  className="px-4 py-1.5 rounded font-bold bg-[#1E5ABB] text-white hover:bg-[#134092] cursor-pointer"
                 >
                   保存
                 </button>

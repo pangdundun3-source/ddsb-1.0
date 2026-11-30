@@ -84,13 +84,14 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
   const [pageView, setPageView] = useState<'list' | 'detail' | 'form'>('list');
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [formTab, setFormTab] = useState<'edit' | 'preview'>('edit');
+  /** 新增/编辑向导：1 起草公文 → 2 选择接收人 */
+  const [formStep, setFormStep] = useState<1 | 2>(1);
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
   const [sourceBeforeEdit, setSourceBeforeEdit] = useState<'list' | 'detail'>('list');
 
   // List filters & view states
   const [activeTab, setActiveTab] = useState<'all' | 'mine' | 'draft'>('all');
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedPriority, setSelectedPriority] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
 
@@ -127,39 +128,6 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
     setTimeout(() => setToastMessage(null), 3200);
   };
 
-  // Insert text at current cursor / selection position in content textarea
-  const handleInsertAtCursor = (textToInsert: string) => {
-    const textarea = contentTextareaRef.current;
-    if (!textarea) {
-      setFormData((prev) => ({
-        ...prev,
-        content: prev.content ? `${prev.content}\n\n${textToInsert}` : textToInsert
-      }));
-      return;
-    }
-
-    const start = textarea.selectionStart ?? textarea.value.length;
-    const end = textarea.selectionEnd ?? textarea.value.length;
-    const currentVal = formData.content;
-
-    const before = currentVal.substring(0, start);
-    const after = currentVal.substring(end);
-    const newContent = `${before}${textToInsert}${after}`;
-
-    setFormData((prev) => ({
-      ...prev,
-      content: newContent
-    }));
-
-    setTimeout(() => {
-      if (contentTextareaRef.current) {
-        contentTextareaRef.current.focus();
-        const newPos = start + textToInsert.length;
-        contentTextareaRef.current.setSelectionRange(newPos, newPos);
-      }
-    }, 0);
-  };
-
   // Sync to localStorage
   const updateNoticesState = (newNotices: NoticeItem[]) => {
     setNotices(newNotices);
@@ -168,7 +136,6 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
 
   const handleResetFilters = () => {
     setSearchKeyword('');
-    setSelectedCategory('all');
     setSelectedPriority('all');
     setSelectedStatus('all');
   };
@@ -242,9 +209,6 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
         if (activeTab === 'draft' && item.status !== '草稿') return false;
         if (activeTab === 'all' && item.status === '草稿') return false;
 
-        // Category Filter
-        if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
-
         // Priority Filter
         if (selectedPriority !== 'all' && item.priority !== selectedPriority) return false;
 
@@ -267,7 +231,7 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
       .sort((a, b) => {
         return new Date(b.publishTime).getTime() - new Date(a.publishTime).getTime();
       });
-  }, [notices, activeTab, selectedCategory, selectedPriority, selectedStatus, searchKeyword, currentUser, currentOrg]);
+  }, [notices, activeTab, selectedPriority, selectedStatus, searchKeyword, currentUser, currentOrg]);
 
   // Navigation handlers
   const handleOpenDetail = (notice: NoticeItem) => {
@@ -280,6 +244,7 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
     setFormMode('create');
     setSourceBeforeEdit('list');
     setFormTab('edit');
+    setFormStep(1);
     setSelectedNotice(null);
     const defaultCreateOrgs = ['台中市网信办', '西屯区宣传部', '北屯区宣传部', '南屯区宣传部', '市公安局网安支队', '市应急管理局'];
     setFormData({
@@ -310,6 +275,7 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
     setFormMode('edit');
     setSourceBeforeEdit(from);
     setFormTab('edit');
+    setFormStep(1);
     const orgs = notice.targetOrgs || [];
     setFormData({
       title: notice.title,
@@ -327,6 +293,25 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
       attachments: notice.attachments || []
     });
     setPageView('form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const validateDraftContent = () => {
+    if (!formData.title.trim()) {
+      showToast('请输入公文或公告标题');
+      return false;
+    }
+    if (!formData.content.trim()) {
+      showToast('请输入正文内容');
+      return false;
+    }
+    return true;
+  };
+
+  const goToFormStep = (step: 1 | 2) => {
+    if (step === 2 && !validateDraftContent()) return;
+    setFormTab('edit');
+    setFormStep(step);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -359,17 +344,19 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
 
   // Save / Submit Notice (Form Detail View)
   const handleSaveNotice = (isDraft: boolean = false) => {
-    if (!formData.title.trim()) {
-      showToast('请输入公文或公告标题');
-      return;
-    }
-    if (!formData.content.trim()) {
-      showToast('请输入公文正文内容');
-      return;
+    if (!validateDraftContent()) return;
+
+    if (!isDraft) {
+      const hasOrgs = (formData.targetOrgs || []).length > 0;
+      const hasPeople = (formData.targetPersonnelIds || []).length > 0;
+      if (!hasOrgs && !hasPeople) {
+        showToast('请先选择接收单位或人员后再正式发布');
+        setFormStep(2);
+        return;
+      }
     }
 
     if (formMode === 'edit' && selectedNotice) {
-      // Update existing
       const updatedItem: NoticeItem = {
         ...selectedNotice,
         title: formData.title.trim(),
@@ -393,11 +380,14 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
       );
       updateNoticesState(updatedList);
       setSelectedNotice(updatedItem);
-      showToast(isDraft ? '草稿已保存' : '公告已成功更新并同步发布');
+      if (isDraft) {
+        showToast('草稿已保存');
+        return;
+      }
+      showToast('公告已成功更新并同步发布');
       setPageView('detail');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      // Create new
       const newNotice = createNoticeItem(
         formData,
         `${currentUser} (管理员)`,
@@ -406,7 +396,12 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
       );
       updateNoticesState([newNotice, ...notices]);
       setSelectedNotice(newNotice);
-      showToast(isDraft ? '已存入草稿箱' : '🎉 公告发布成功并已实时同步至全网各接入终端');
+      if (isDraft) {
+        setFormMode('edit');
+        showToast('已存入草稿箱');
+        return;
+      }
+      showToast('🎉 公告发布成功并已实时同步至全网各接入终端');
       setPageView('detail');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -592,51 +587,6 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
     showToast(`✓ 已成功上传 ${newAttachments.length} 个附件（支持PDF/Excel/Word/图片）`);
   };
 
-  const handleAddSampleAttachment = (format: 'pdf' | 'word' | 'excel' | 'image') => {
-    const timestamp = Date.now().toString().slice(-4);
-    let newAtt: Attachment;
-    switch (format) {
-      case 'pdf':
-        newAtt = {
-          id: `att-${Date.now()}-pdf`,
-          name: `政务网络舆情处置规范与速报机制指导手册_${timestamp}.pdf`,
-          size: '2.4 MB',
-          type: 'pdf'
-        };
-        break;
-      case 'word':
-        newAtt = {
-          id: `att-${Date.now()}-doc`,
-          name: `全网信系统应急联络责任清单与值班排班表_${timestamp}.docx`,
-          size: '1.2 MB',
-          type: 'word'
-        };
-        break;
-      case 'excel':
-        newAtt = {
-          id: `att-${Date.now()}-xls`,
-          name: `各区县网络安全隐患排查台账汇总表_${timestamp}.xlsx`,
-          size: '860 KB',
-          type: 'excel'
-        };
-        break;
-      case 'image':
-        newAtt = {
-          id: `att-${Date.now()}-img`,
-          name: `实地巡查监测研判分析走势图_${timestamp}.png`,
-          size: '1.8 MB',
-          type: 'image',
-          thumbnailUrl: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=400&auto=format&fit=crop'
-        };
-        break;
-    }
-    setFormData((prev) => ({
-      ...prev,
-      attachments: [...(prev.attachments || []), newAtt]
-    }));
-    showToast(`已载入示例附件：${newAtt.name}`);
-  };
-
   const handleRemoveAttachment = (attId: string) => {
     setFormData((prev) => ({
       ...prev,
@@ -735,9 +685,9 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
           />
         )}
 
-        {/* Breadcrumb & Navigation Top Bar */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-center space-x-3">
+        {/* Breadcrumb + 步骤条（同标题行） */}
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row items-start lg:items-center gap-3 lg:gap-4">
+          <div className="flex items-center space-x-3 shrink-0">
             <button
               onClick={handleBackFromForm}
               className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors cursor-pointer flex items-center justify-center shrink-0"
@@ -745,193 +695,157 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <div>
-              <div className="flex items-center space-x-2 text-xs text-slate-400">
-                <button
-                  onClick={handleBackToList}
-                  className="text-slate-600 hover:text-[#1E5ABB] transition-colors cursor-pointer"
-                >
-                  公告管理
-                </button>
-                <span>/</span>
-                <span className="text-[#1E5ABB] font-bold">
-                  {isEdit ? '编辑公文公告详情' : '起草新公文公告'}
-                </span>
-              </div>
+            <div className="flex items-center space-x-2 text-xs text-slate-400">
+              <button
+                onClick={handleBackToList}
+                className="text-slate-600 hover:text-[#1E5ABB] transition-colors cursor-pointer"
+              >
+                公告管理
+              </button>
+              <span>/</span>
+              <span className="text-[#1E5ABB] font-bold">
+                {isEdit ? '编辑公文公告详情' : '起草新公文公告'}
+              </span>
             </div>
           </div>
 
-          {/* Actions in Header */}
-          <div className="flex items-center space-x-2.5 w-full md:w-auto justify-end flex-wrap gap-y-2">
-            <button
-              type="button"
-              onClick={handleBackFromForm}
-              className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs transition-colors cursor-pointer flex items-center space-x-1.5"
-            >
-              <span>取消返回</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSaveNotice(true)}
-              className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-colors cursor-pointer flex items-center space-x-1.5"
-            >
-              <span>存为草稿</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSaveNotice(false)}
-              className="px-4.5 py-2 bg-[#1E5ABB] hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer flex items-center space-x-1.5 active:scale-98"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>{isEdit ? '保存公文更改' : '立即正式发布'}</span>
-            </button>
-          </div>
+          {formTab === 'edit' && (
+            <div className="flex items-center justify-center gap-3 sm:gap-4 w-full lg:flex-1">
+              {([
+                { step: 1 as const, label: '起草公文' },
+                { step: 2 as const, label: '选择接收人' }
+              ]).map((item, index) => {
+                const active = formStep === item.step;
+                const done = formStep > item.step;
+                return (
+                  <React.Fragment key={item.step}>
+                    {index > 0 && (
+                      <div
+                        className={`w-8 sm:w-12 h-px shrink-0 ${
+                          done || active ? 'bg-[#1E5ABB]/40' : 'bg-slate-200'
+                        }`}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => goToFormStep(item.step)}
+                      className={`shrink-0 inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#1E5ABB]/10 text-[#1E5ABB]'
+                          : done
+                            ? 'text-[#1E5ABB] hover:bg-blue-50'
+                            : 'text-slate-400 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span
+                        className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] ${
+                          active || done ? 'bg-[#1E5ABB] text-white' : 'bg-slate-200 text-slate-500'
+                        }`}
+                      >
+                        {done ? <Check className="w-3 h-3" /> : item.step}
+                      </span>
+                      <span>{item.label}</span>
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* ==================== FORM MODE ==================== */}
-        {formTab === 'edit' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Left 7 Cols: Main Form Inputs */}
-            <div className="lg:col-span-7 space-y-5">
+        {formTab === 'edit' && formStep === 1 && (
+          <div className="w-full space-y-5">
+              {/* 基础信息 + 正文 + 附件：合并为一张卡片 */}
+              <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-6">
+                {/* 基础信息 */}
+                <div className="space-y-4">
+                  <h2 className="text-sm font-bold text-slate-800 flex items-center space-x-2 border-b border-slate-100 pb-3">
+                    <FileText className="w-4 h-4 text-[#1E5ABB]" />
+                    <span>基础信息</span>
+                  </h2>
 
-              {/* Title & Classification */}
-              <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-                <h2 className="text-sm font-bold text-slate-800 flex items-center space-x-2 border-b border-slate-100 pb-3">
-                  <FileText className="w-4 h-4 text-[#1E5ABB]" />
-                  <span>公文基础要素</span>
-                </h2>
+                  <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
+                    {/* Title */}
+                    <div className="space-y-1.5 min-w-0">
+                      <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
+                        <span className="flex items-center space-x-1">
+                          <span className="text-rose-500">*</span>
+                          <span>公告标题</span>
+                        </span>
+                        <span className="text-[11px] text-slate-400 font-normal">
+                          {formData.title.length}/50 字
+                        </span>
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="请输入公告标题..."
+                        value={formData.title}
+                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                        maxLength={50}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E5ABB]/20 focus:border-[#1E5ABB] transition-all"
+                      />
+                    </div>
 
-                {/* Title */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                    <span className="flex items-center space-x-1">
-                      <span className="text-rose-500">*</span>
-                      <span>公文 / 公告标题</span>
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-normal">
-                      {formData.title.length}/100 字
-                    </span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="例如：关于做好近期重点时期网络舆情全天候值班值守与即时报送工作的通知"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    maxLength={100}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E5ABB]/20 focus:border-[#1E5ABB] transition-all"
-                  />
-                </div>
-
-                {/* Category & Priority */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Category */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-800 flex items-center space-x-1">
-                      <span className="text-rose-500">*</span>
-                      <span>公文分类</span>
-                    </label>
-                    <select
-                      value={formData.category}
-                      onChange={(e) =>
-                        setFormData({ ...formData, category: e.target.value as NoticeCategory })
-                      }
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1E5ABB]/20 focus:border-[#1E5ABB]"
-                    >
-                      <option value="工作提示">💡 工作提示</option>
-                      <option value="紧急通知">🚨 紧急通知</option>
-                      <option value="业务通报">📊 业务通报</option>
-                      <option value="政策下达">📜 政策下达</option>
-                      <option value="系统通知">⚙️ 系统通知</option>
-                      <option value="考核公示">🏆 考核公示</option>
-                    </select>
-                  </div>
-
-                  {/* Priority */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-800 flex items-center space-x-1">
-                      <span className="text-rose-500">*</span>
-                      <span>紧急程度</span>
-                    </label>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {(['普通', '重要', '紧急', '特急'] as NoticePriority[]).map((prio) => (
-                        <button
-                          key={prio}
-                          type="button"
-                          onClick={() => setFormData({ ...formData, priority: prio })}
-                          className={`py-2 text-center rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                            formData.priority === prio
-                              ? prio === '特急'
-                                ? 'bg-red-600 text-white border-red-600 shadow-2xs'
-                                : prio === '紧急'
-                                ? 'bg-rose-500 text-white border-rose-500 shadow-2xs'
-                                : prio === '重要'
-                                ? 'bg-amber-500 text-white border-amber-500 shadow-2xs'
-                                : 'bg-[#1E5ABB] text-white border-[#1E5ABB] shadow-2xs'
-                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                          }`}
-                        >
-                          {prio}
-                        </button>
-                      ))}
+                    {/* Priority */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-800 flex items-center space-x-1">
+                        <span className="text-rose-500">*</span>
+                        <span>紧急程度</span>
+                      </label>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {(['普通', '重要', '紧急', '特急'] as NoticePriority[]).map((prio) => (
+                          <button
+                            key={prio}
+                            type="button"
+                            onClick={() => setFormData({ ...formData, priority: prio })}
+                            className={`py-2 text-center rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                              formData.priority === prio
+                                ? prio === '特急'
+                                  ? 'bg-red-600 text-white border-red-600 shadow-2xs'
+                                  : prio === '紧急'
+                                  ? 'bg-rose-500 text-white border-rose-500 shadow-2xs'
+                                  : prio === '重要'
+                                  ? 'bg-amber-500 text-white border-amber-500 shadow-2xs'
+                                  : 'bg-[#1E5ABB] text-white border-[#1E5ABB] shadow-2xs'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {prio}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Main Content Area */}
-              <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h2 className="text-sm font-bold text-slate-800 flex items-center space-x-2">
-                    <FileCheck className="w-4 h-4 text-[#1E5ABB]" />
-                    <span>公文正文内容</span>
-                    <span className="text-rose-500">*</span>
-                  </h2>
-                  <div className="flex items-center space-x-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleInsertAtCursor(
-                          '一、提高思想认识，坚决落实责任\n二、强化巡查监测，做到突发速报\n三、加强协同联动，提升处置效能'
-                        )
-                      }
-                      className="text-xs text-[#1E5ABB] hover:underline cursor-pointer flex items-center space-x-1"
-                    >
-                      <span>+ 插入标准三段式段落</span>
-                    </button>
-                    <span className="text-slate-200">|</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleInsertAtCursor(
-                          '1. 明确责任人员，实行24小时带班制度；\n2. 发现重大紧急线索，须在15分钟内完成速报初报；\n3. 定期报送处置动态，严防次生衍生风险。'
-                        )
-                      }
-                      className="text-xs text-[#1E5ABB] hover:underline cursor-pointer flex items-center space-x-1"
-                    >
-                      <span>+ 插入工作要求条目</span>
-                    </button>
+                {/* 正文内容 */}
+                <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <div className="flex items-center pb-1">
+                    <h2 className="text-sm font-bold text-slate-800 flex items-center space-x-2">
+                      <FileCheck className="w-4 h-4 text-[#1E5ABB]" />
+                      <span>正文内容</span>
+                      <span className="text-rose-500">*</span>
+                    </h2>
+                  </div>
+
+                  <textarea
+                    ref={contentTextareaRef}
+                    rows={13}
+                    maxLength={2000}
+                    placeholder="请输入公文正文内容..."
+                    value={formData.content}
+                    onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 leading-relaxed placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E5ABB]/20 focus:border-[#1E5ABB] font-sans"
+                  />
+
+                  <div className="flex items-center justify-end text-[11px] text-slate-400 pt-1">
+                    <span>{formData.content.length}/2000 字</span>
                   </div>
                 </div>
 
-                <textarea
-                  ref={contentTextareaRef}
-                  rows={13}
-                  placeholder="请输入公文正式行文内容，遵循政务公文格式，支持空行分段与条目规范..."
-                  value={formData.content}
-                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 leading-relaxed placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E5ABB]/20 focus:border-[#1E5ABB] font-sans"
-                />
-
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                  <span>支持政务公文红头排版与自动生成落款公章</span>
-                  <span>已输入 {formData.content.length} 字符</span>
-                </div>
-              </div>
-
-              {/* Attachments Section with Multi-format File Upload & Drag-Drop */}
-              <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+                {/* 公文附件 */}
+                <div className="space-y-4 pt-2 border-t border-slate-100">
                 {/* Hidden File Input for Real File Upload */}
                 <input
                   type="file"
@@ -945,63 +859,9 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                   className="hidden"
                 />
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div className="flex items-center space-x-2">
-                    <Paperclip className="w-4 h-4 text-[#1E5ABB]" />
-                    <h2 className="text-sm font-bold text-slate-800">公文附件管理</h2>
-                    <span className="text-xs text-slate-400">
-                      ({formData.attachments?.length || 0} 个附件)
-                    </span>
-                  </div>
-
-                  <div className="flex items-center flex-wrap gap-2">
-                    {/* Quick Demo Templates */}
-                    <div className="flex items-center space-x-1 bg-slate-100/80 p-0.5 rounded-lg text-[11px] text-slate-600">
-                      <span className="px-1.5 text-slate-400 text-[10px]">示例:</span>
-                      <button
-                        type="button"
-                        onClick={() => handleAddSampleAttachment('pdf')}
-                        className="px-1.5 py-0.5 hover:bg-white hover:text-rose-600 rounded text-[10px] font-medium transition-colors cursor-pointer"
-                        title="添加PDF公文手册示范"
-                      >
-                        +PDF
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleAddSampleAttachment('word')}
-                        className="px-1.5 py-0.5 hover:bg-white hover:text-blue-600 rounded text-[10px] font-medium transition-colors cursor-pointer"
-                        title="添加Word公文示范"
-                      >
-                        +Word
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleAddSampleAttachment('excel')}
-                        className="px-1.5 py-0.5 hover:bg-white hover:text-emerald-600 rounded text-[10px] font-medium transition-colors cursor-pointer"
-                        title="添加Excel台账示范"
-                      >
-                        +Excel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleAddSampleAttachment('image')}
-                        className="px-1.5 py-0.5 hover:bg-white hover:text-purple-600 rounded text-[10px] font-medium transition-colors cursor-pointer"
-                        title="添加图表图片示范"
-                      >
-                        +图片
-                      </button>
-                    </div>
-
-                    {/* Primary Real Upload Button */}
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="px-3.5 py-1.5 bg-[#1E5ABB] hover:bg-[#184896] text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center space-x-1.5 cursor-pointer active:scale-98"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>上传附件</span>
-                    </button>
-                  </div>
+                <div className="flex items-center space-x-2">
+                  <Paperclip className="w-4 h-4 text-[#1E5ABB]" />
+                  <h2 className="text-sm font-bold text-slate-800">公文附件</h2>
                 </div>
 
                 {/* Attachment List / Drop Area */}
@@ -1084,7 +944,7 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                     </div>
                   </div>
                 ) : (
-                  /* Full Drag-and-Drop Empty Zone */
+                  /* Compact Drag-and-Drop Empty Zone */
                   <div
                     onDragOver={(e) => {
                       e.preventDefault();
@@ -1097,66 +957,122 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                       handleFileUpload(e.dataTransfer.files);
                     }}
                     onClick={() => fileInputRef.current?.click()}
-                    className={`py-8 px-6 text-center border-2 border-dashed rounded-xl transition-all cursor-pointer flex flex-col items-center justify-center space-y-2 group ${
+                    className={`py-3.5 px-4 border border-dashed rounded-xl transition-all cursor-pointer flex items-center gap-3 group ${
                       isDraggingOver
-                        ? 'border-[#1E5ABB] bg-blue-50/80 ring-2 ring-[#1E5ABB]/30 text-[#1E5ABB]'
+                        ? 'border-[#1E5ABB] bg-blue-50/80 ring-2 ring-[#1E5ABB]/20 text-[#1E5ABB]'
                         : 'border-slate-300 hover:border-[#1E5ABB] hover:bg-slate-50/80 text-slate-500'
                     }`}
                   >
-                    <div className="flex items-center space-x-2 text-slate-400 group-hover:text-[#1E5ABB] transition-colors">
-                      <div className="w-8 h-8 rounded-lg bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600">
-                        <FileText className="w-4 h-4" />
-                      </div>
-                      <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                        <FileText className="w-4 h-4" />
-                      </div>
-                      <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-                        <FileSpreadsheet className="w-4 h-4" />
-                      </div>
-                      <div className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600">
-                        <ImageIcon className="w-4 h-4" />
-                      </div>
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 group-hover:bg-blue-50 group-hover:border-blue-100 group-hover:text-[#1E5ABB] shrink-0 transition-colors">
+                      <Upload className="w-3.5 h-3.5" />
                     </div>
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-bold text-slate-800 group-hover:text-[#1E5ABB] transition-colors">
-                        点击上传 或 将公文附件拖拽至此处
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-slate-700 group-hover:text-[#1E5ABB] transition-colors">
+                        点击或拖拽上传附件
                       </p>
-                      <p className="text-[11px] text-slate-400">
-                        全面支持 PDF公文手册、Word文档 (.doc/.docx)、Excel表格 (.xls/.xlsx)、图片佐证 (.png/.jpg) 等格式
+                      <p className="text-[10px] text-slate-400 mt-0.5 truncate">
+                        支持 PDF / Word / Excel / 图片
                       </p>
                     </div>
                   </div>
                 )}
+                </div>
               </div>
-            </div>
 
-            {/* Right 5 Cols: Recipient Organization & Personnel Selector */}
-            <div className="lg:col-span-5 space-y-5">
-              <NoticeRecipientSelector
-                targetOrgs={formData.targetOrgs}
-                targetPersonnelIds={formData.targetPersonnelIds || []}
-                primaryPersonnelIds={formData.primaryPersonnelIds || []}
-                onChange={(newOrgs, newPersonnelIds) => {
-                  setFormData((prev) => ({
-                    ...prev,
-                    targetOrgs: newOrgs,
-                    targetPersonnelIds: newPersonnelIds
-                  }));
-                }}
-                onPrimaryChange={(newPrimaryIds) => {
-                  setFormData((prev) => ({
-                    ...prev,
-                    primaryPersonnelIds: newPrimaryIds
-                  }));
-                }}
-              />
+              {/* 底部操作：第 1 步 */}
+              <div className="bg-white rounded-2xl px-4 sm:px-5 py-3.5 border border-slate-200/80 shadow-xs flex items-center justify-between gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleBackFromForm}
+                  className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs transition-colors cursor-pointer"
+                >
+                  取消返回
+                </button>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSaveNotice(true)}
+                    className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-colors cursor-pointer"
+                  >
+                    存为草稿
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToFormStep(2)}
+                    className="px-4.5 py-2 bg-[#1E5ABB] hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer flex items-center space-x-1.5 active:scale-98"
+                  >
+                    <span>下一步</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+          </div>
+        )}
+
+        {formTab === 'edit' && formStep === 2 && (
+          <div className="w-full space-y-5">
+            <NoticeRecipientSelector
+              targetOrgs={formData.targetOrgs}
+              targetPersonnelIds={formData.targetPersonnelIds || []}
+              primaryPersonnelIds={formData.primaryPersonnelIds || []}
+              onChange={(newOrgs, newPersonnelIds) => {
+                setFormData((prev) => ({
+                  ...prev,
+                  targetOrgs: newOrgs,
+                  targetPersonnelIds: newPersonnelIds
+                }));
+              }}
+              onPrimaryChange={(newPrimaryIds) => {
+                setFormData((prev) => ({
+                  ...prev,
+                  primaryPersonnelIds: newPrimaryIds
+                }));
+              }}
+            />
+
+            {/* 底部操作：第 2 步 */}
+            <div className="bg-white rounded-2xl px-4 sm:px-5 py-3.5 border border-slate-200/80 shadow-xs flex items-center justify-between gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleBackFromForm}
+                  className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs transition-colors cursor-pointer"
+                >
+                  取消返回
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goToFormStep(1)}
+                  className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs transition-colors cursor-pointer flex items-center space-x-1.5"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>上一步</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleSaveNotice(true)}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-colors cursor-pointer"
+                >
+                  存为草稿
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveNotice(false)}
+                  className="px-4.5 py-2 bg-[#1E5ABB] hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer flex items-center space-x-1.5 active:scale-98"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>立即正式发布</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* ==================== RED HEADER LIVE PREVIEW MODE ==================== */}
         {formTab === 'preview' && (
-          <div className="bg-white rounded-2xl p-6 sm:p-10 border border-slate-200/80 shadow-xs max-w-4xl mx-auto space-y-6">
+          <div className="bg-white rounded-2xl p-6 sm:p-10 border border-slate-200/80 shadow-xs w-full space-y-6">
             {/* Top preview control banner */}
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-center justify-between text-xs text-amber-900">
               <div className="flex items-center space-x-2">
@@ -1271,24 +1187,20 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
               )}
             </div>
 
-            {/* Bottom Actions in Preview */}
+            {/* Bottom Actions in Preview — 预览不提供正式发布，需进入第 2 步选人后发布 */}
             <div className="flex items-center justify-between pt-4 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => setFormTab('edit')}
+                onClick={() => {
+                  setFormTab('edit');
+                  setFormStep(1);
+                }}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
                 ← 返回继续修改表单
               </button>
 
               <div className="flex items-center space-x-2.5">
-                <button
-                  type="button"
-                  onClick={handleBackFromForm}
-                  className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-colors cursor-pointer"
-                >
-                  取消返回
-                </button>
                 <button
                   type="button"
                   onClick={() => handleSaveNotice(true)}
@@ -1298,11 +1210,11 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleSaveNotice(false)}
+                  onClick={() => goToFormStep(2)}
                   className="px-5 py-2 bg-[#1E5ABB] hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer flex items-center space-x-1.5 active:scale-98"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{isEdit ? '确认无误，保存公文更改' : '确认无误，立即正式发布'}</span>
+                  <span>下一步：选择接收人</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -1444,10 +1356,10 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
         </div>
 
         {/* Main Content Layout: Left 7 Cols (Document) + Right 5 Cols (Read/Receipt tracking, matching selector layout) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Main Document Content Body */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="bg-white rounded-2xl p-6 sm:p-10 border border-slate-200/80 shadow-xs space-y-6">
+          <div className="lg:col-span-7 flex flex-col min-h-0">
+            <div className="bg-white rounded-2xl p-6 sm:p-10 border border-slate-200/80 shadow-xs space-y-6 h-full flex flex-col">
               {/* Title Section */}
               <div className="text-center py-2 space-y-2.5">
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 leading-relaxed text-center">
@@ -1581,7 +1493,7 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
           </div>
 
           {/* Right 5 Cols: Redesigned Readers Tracking & Sign-off Operations (Matching NoticeRecipientSelector aesthetic) */}
-          <div className="lg:col-span-5 space-y-5">
+          <div className="lg:col-span-5 flex flex-col min-h-0">
             <NoticeReadStatusTracker
               notice={selectedNotice}
               currentUser={currentUser}
@@ -1616,6 +1528,9 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
           </div>
           <div>
             <h1 className="text-xl font-black text-slate-800 tracking-tight">公告管理</h1>
+            <p className="text-xs text-slate-400 mt-0.5">
+              起草、发布与管理公文公告，支持按组织节点与人员群组定向下发
+            </p>
           </div>
         </div>
 
@@ -1691,24 +1606,6 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
             )}
           </div>
 
-          {/* Category Filter */}
-          <div className="flex items-center space-x-2 shrink-0">
-            <span className="text-xs text-slate-500 shrink-0 font-medium">分类：</span>
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1E5ABB]/20 focus:border-[#1E5ABB] transition-all min-w-[110px]"
-            >
-              <option value="all">全部分类</option>
-              <option value="紧急通知">紧急通知</option>
-              <option value="业务通报">业务通报</option>
-              <option value="工作提示">工作提示</option>
-              <option value="政策下达">政策下达</option>
-              <option value="系统通知">系统通知</option>
-              <option value="考核公示">考核公示</option>
-            </select>
-          </div>
-
           {/* Priority Filter */}
           <div className="flex items-center space-x-2 shrink-0">
             <span className="text-xs text-slate-500 shrink-0 font-medium">级别：</span>
@@ -1739,7 +1636,7 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
               className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-all cursor-pointer flex items-center space-x-1.5 active:scale-98"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>重置条件</span>
+              <span>重置</span>
             </button>
           </div>
         </div>
@@ -1770,11 +1667,9 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
               <thead>
                 <tr className="bg-slate-50/90 text-slate-600 text-xs font-bold border-b border-slate-200">
                   <th className="py-3.5 px-4 w-14 text-center">序号</th>
-                  <th className="py-3.5 px-4 w-32">分类 / 级别</th>
-                  <th className="py-3.5 px-4">公告公文标题与摘要</th>
-                  <th className="py-3.5 px-4 w-36">受众范围</th>
-                  <th className="py-3.5 px-4 w-36">签发单位</th>
-                  <th className="py-3.5 px-4 w-40">发布人/发布时间</th>
+                  <th className="py-3.5 px-4">公告标题</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">受众范围</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">发布人/发布时间</th>
                   <th className="py-3.5 px-4 w-48 text-right">操作</th>
                 </tr>
               </thead>
@@ -1790,18 +1685,11 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                         {idx + 1}
                       </td>
                       <td className="py-4 px-4">
-                        <div className="flex flex-col space-y-1.5 items-start">
-                          <div className="flex items-center space-x-1">
-                            {getCategoryBadge(notice.category)}
-                          </div>
-                          <div>{getPriorityBadge(notice.priority)}</div>
-                        </div>
-                      </td>
-                      <td className="py-4 px-4">
                         <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-                          <span className="font-bold text-slate-900 group-hover:text-[#1E5ABB] transition-colors text-[13px] line-clamp-1">
+                          <span className="font-bold text-slate-900 group-hover:text-[#1E5ABB] transition-colors text-[13px] line-clamp-1 min-w-0">
                             {notice.title}
                           </span>
+                          <span className="shrink-0">{getPriorityBadge(notice.priority)}</span>
                           {notice.attachments && notice.attachments.length > 0 && (
                             <span className="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded flex items-center space-x-0.5 shrink-0 border border-slate-200">
                               <Paperclip className="w-2.5 h-2.5 text-slate-400" />
@@ -1813,18 +1701,16 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                           {notice.summary || notice.content}
                         </div>
                       </td>
-                      <td className="py-4 px-4">
-                        <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-medium border border-slate-200/60 inline-flex items-center space-x-1">
-                          <span>{notice.scope}</span>
-                          <span className="text-slate-500 font-mono font-normal">({notice.totalTargetCount}人)</span>
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <span className="text-[11px] font-mono font-medium text-slate-700">
+                          {notice.totalTargetCount}人
                         </span>
                       </td>
-                      <td className="py-4 px-4">
-                        <div className="font-semibold text-slate-800">{notice.publishOrg}</div>
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="font-semibold text-slate-800">{notice.publisher}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">{notice.publishTime}</div>
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-semibold text-slate-800">{notice.publisher}</span>
+                          <span className="text-[11px] text-slate-400 font-mono">{notice.publishTime}</span>
+                        </div>
                       </td>
                       <td className="py-4 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end space-x-1">

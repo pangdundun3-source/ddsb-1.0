@@ -45,7 +45,8 @@ import {
   Trash2,
   ExternalLink,
   Target,
-  LineChart as LineChartIcon
+  LineChart as LineChartIcon,
+  RotateCcw,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -156,6 +157,11 @@ const formatAuditResponseDisplay = (minutes: number) => {
 export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
   // View mode: 'submitter' (上报员看板), 'auditor' (审核员看板), 'global_org' (全域大盘)
   const [viewPerspective, setViewPerspective] = useState<ViewPerspective>('submitter');
+  /** 草稿：点选周期只改 UI；点「查询」后写入 applied 才驱动图表 */
+  const [draftRangePreset, setDraftRangePreset] = useState<RangePreset>('d7');
+  const [draftPeriod, setDraftPeriod] = useState<Period>('day');
+  const [draftStartDate, setDraftStartDate] = useState(PRESET_RANGES.d7.start);
+  const [draftEndDate, setDraftEndDate] = useState(PRESET_RANGES.d7.end);
   const [rangePreset, setRangePreset] = useState<RangePreset>('d7');
   /** 趋势图粒度：预设固定按日；自定义跟弹窗所选 按日/周/月/季/年 */
   const [period, setPeriod] = useState<Period>('day');
@@ -209,6 +215,9 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
       setPeriod('day');
       setStartDate(PRESET_RANGES[rangePreset].start);
       setEndDate(PRESET_RANGES[rangePreset].end);
+      setDraftPeriod('day');
+      setDraftStartDate(PRESET_RANGES[rangePreset].start);
+      setDraftEndDate(PRESET_RANGES[rangePreset].end);
     }
     setStatsUpdatedAt(formatStatsClock());
     showToast('统计数据已刷新');
@@ -216,26 +225,26 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
   };
 
   const handleRangePresetChange = (next: RangePreset) => {
-    setRangePreset(next);
+    setDraftRangePreset(next);
     if (next === 'custom') {
       // 自定义默认：按日 + 最近 7 天
-      setPeriod('day');
-      setStartDate(PRESET_RANGES.d7.start);
-      setEndDate(PRESET_RANGES.d7.end);
+      setDraftPeriod('day');
+      setDraftStartDate(PRESET_RANGES.d7.start);
+      setDraftEndDate(PRESET_RANGES.d7.end);
       setCustomFieldKey((key) => key + 1);
       return;
     }
-    setPeriod('day');
-    setStartDate(PRESET_RANGES[next].start);
-    setEndDate(PRESET_RANGES[next].end);
+    setDraftPeriod('day');
+    setDraftStartDate(PRESET_RANGES[next].start);
+    setDraftEndDate(PRESET_RANGES[next].end);
   };
 
   const handleCustomModeChange = (mode: 'range' | 'week' | 'month' | 'quarter' | 'year') => {
     const nextPeriod = panelModeToPeriod(mode);
-    setPeriod(nextPeriod);
+    setDraftPeriod(nextPeriod);
     // 与改版前外层「按日/周/月/季/年」默认区间一致
-    setStartDate(PERIOD_DEFAULTS[nextPeriod].start);
-    setEndDate(PERIOD_DEFAULTS[nextPeriod].end);
+    setDraftStartDate(PERIOD_DEFAULTS[nextPeriod].start);
+    setDraftEndDate(PERIOD_DEFAULTS[nextPeriod].end);
   };
 
   const customModeDefaultRanges = {
@@ -246,13 +255,29 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
     year: PERIOD_DEFAULTS.year,
   };
 
+  const handleQuery = () => {
+    setRangePreset(draftRangePreset);
+    setPeriod(draftPeriod);
+    setStartDate(draftStartDate);
+    setEndDate(draftEndDate);
+    setStatsUpdatedAt(formatStatsClock());
+    showToast('查询完成，统计结果已更新');
+  };
+
   const handleReset = () => {
+    setDraftRangePreset('d7');
+    setDraftPeriod('day');
+    setDraftStartDate(PRESET_RANGES.d7.start);
+    setDraftEndDate(PRESET_RANGES.d7.end);
     setRangePreset('d7');
     setPeriod('day');
     setStartDate(PRESET_RANGES.d7.start);
     setEndDate(PRESET_RANGES.d7.end);
     setSelectedOrg('all');
     setSearchQuery('');
+    setCustomFieldKey((key) => key + 1);
+    setStatsUpdatedAt(formatStatsClock());
+    showToast('已重置筛选条件');
   };
 
   // Rich metrics database configured by time dimension with complete indicators from screenshot
@@ -323,7 +348,7 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
               { name: '累计采纳量', value: 3, color: '#10B981', textColor: 'text-emerald-600' },
               { name: '审核中', value: 0, color: '#0284C7', textColor: 'text-sky-600' },
               { name: '待审核', value: 0, color: '#94A3B8', textColor: 'text-slate-500' },
-              { name: '被驳回', value: 1, color: '#F43F5E', textColor: 'text-rose-600' }
+              { name: '驳回整改量', value: 1, color: '#F43F5E', textColor: 'text-rose-600' }
             ],
             // 主要驳回原因
             rejectionReasons: [
@@ -458,7 +483,7 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
               { name: '累计采纳量', value: 1, color: '#10B981', textColor: 'text-emerald-600' },
               { name: '审核中', value: 3, color: '#0284C7', textColor: 'text-sky-600' },
               { name: '待审核', value: 6, color: '#94A3B8', textColor: 'text-slate-500' },
-              { name: '被驳回', value: 1, color: '#F43F5E', textColor: 'text-rose-600' }
+              { name: '驳回整改量', value: 1, color: '#F43F5E', textColor: 'text-rose-600' }
             ],
             // 风险建议与主要驳回原因展示
             rejectionReasons: [
@@ -589,7 +614,7 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
               { name: '累计采纳量', value: 32, color: '#10B981', textColor: 'text-emerald-600' },
               { name: '审核中', value: 1, color: '#0284C7', textColor: 'text-sky-600' },
               { name: '待审核', value: 2, color: '#94A3B8', textColor: 'text-slate-500' },
-              { name: '被驳回', value: 3, color: '#F43F5E', textColor: 'text-rose-600' }
+              { name: '驳回整改量', value: 3, color: '#F43F5E', textColor: 'text-rose-600' }
             ],
             rejectionReasons: [
               { reason: '材料缺少权威出处与关键现场佐证', count: 12, ratio: '46.1%', suggestion: '持续加强现场水印证据链与第一信源核验。' },
@@ -710,7 +735,7 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
               { name: '累计采纳量', value: 96, color: '#10B981', textColor: 'text-emerald-600' },
               { name: '审核中', value: 3, color: '#0284C7', textColor: 'text-sky-600' },
               { name: '待审核', value: 5, color: '#94A3B8', textColor: 'text-slate-500' },
-              { name: '被驳回', value: 8, color: '#F43F5E', textColor: 'text-rose-600' }
+              { name: '驳回整改量', value: 8, color: '#F43F5E', textColor: 'text-rose-600' }
             ],
             rejectionReasons: [
               { reason: '材料缺少权威出处与关键现场佐证', count: 35, ratio: '43.7%', suggestion: '建议报送突发类及网络谣言线索时强化多角度核验。' },
@@ -920,7 +945,7 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
                   type="button"
                   onClick={() => handleRangePresetChange(key)}
                   className={`min-h-7 cursor-pointer rounded-xl px-3 py-1 text-xs transition select-none ${
-                    rangePreset === key
+                    draftRangePreset === key
                       ? 'bg-white font-semibold text-[#1B5BD6] shadow-xs'
                       : 'font-normal text-slate-700 hover:text-slate-900'
                   }`}
@@ -930,38 +955,51 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
               ))}
             </div>
 
-            {rangePreset === 'custom' ? (
+            {draftRangePreset === 'custom' ? (
               <DateRangeField
                 key={customFieldKey}
-                startValue={startDate}
-                endValue={endDate}
+                startValue={draftStartDate}
+                endValue={draftEndDate}
                 unitRangeSelect
                 maxDate={STATS_MAX_DATE}
-                maxUnitSpan={PERIOD_MAX_POINTS[period]}
-                onStartChange={setStartDate}
-                onEndChange={setEndDate}
+                maxUnitSpan={PERIOD_MAX_POINTS[draftPeriod]}
+                onStartChange={setDraftStartDate}
+                onEndChange={setDraftEndDate}
                 onModeChange={handleCustomModeChange}
                 modeDefaultRanges={customModeDefaultRanges}
-                activeMode={period === 'day' ? 'range' : period}
+                activeMode={draftPeriod === 'day' ? 'range' : draftPeriod}
                 rangeModeLabel="按日"
                 title="自定义统计周期"
                 className="min-w-[320px]"
               />
             ) : (
               <span className="inline-flex min-h-8 items-center rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-600 tabular-nums">
-                {startDate.replaceAll('-', '/')} ~ {endDate.replaceAll('-', '/')}
+                {draftStartDate.replaceAll('-', '/')} ~ {draftEndDate.replaceAll('-', '/')}
               </span>
             )}
+
           </div>
 
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex min-h-8 cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-xs transition hover:text-slate-800"
-            title="重置筛选"
-          >
-            重置
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleQuery}
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1E5ABB] px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#134092]"
+              title="按当前条件查询"
+            >
+              <Search className="h-3.5 w-3.5" />
+              查询
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 shadow-2xs transition hover:text-slate-800"
+              title="重置筛选"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              重置
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1116,9 +1154,9 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
                       </PieChart>
                     </ResponsiveContainer>
 
-                    {/* 环状图中心文字: 累计上报 X 件 */}
+                    {/* 环状图中心文字: 累计报送量 X 件 */}
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-                      <span className="text-[11px] text-gray-500 font-medium leading-none">累计上报</span>
+                      <span className="text-[11px] text-gray-500 font-medium leading-none">累计报送量</span>
                       <span className="text-2xl font-black text-gray-900 font-mono tracking-tight my-0.5">
                         {currentSubmitter.totalSubmit}
                       </span>

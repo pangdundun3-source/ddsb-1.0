@@ -94,7 +94,194 @@ export const PRESET_NOTICE_TEMPLATES = [
   }
 ];
 
+/** 相对当前时间生成发布时间，便于「24 小时内可撤回」演示始终可用 */
+const hoursAgo = (hours: number): string => {
+  const d = new Date(Date.now() - hours * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
 export const INITIAL_NOTICES: NoticeItem[] = [
+  // ---------- 「我发布的」可撤回样例（publishOrg 含台中市网信办，且发布时间在 24h 内） ----------
+  {
+    id: 'NTC-RECALL-001',
+    title: '关于今晚启动网络舆情应急会商与跨部门联防联控的紧急通知',
+    category: '紧急通知',
+    priority: '特急',
+    scope: '全网信系统',
+    targetOrgs: ['台中市网信办', '西屯区宣传部', '北屯区宣传部', '市公安局网安支队', '市应急管理局'],
+    publisher: '张建国 (市网信办值班长)',
+    publishOrg: '台中市网信办',
+    publishTime: hoursAgo(2),
+    status: '已发布',
+    isPinned: true,
+    summary: '今晚 20:00 起启动一级应急会商，请相关单位带班领导及值班员保持在岗待命。',
+    content: `各区县宣传部、网信办，市级各有关单位：
+
+经研判，近期网络舆情风险上升，现决定自今日起启动应急会商机制，请各单位严格落实带班值守，并于 1 小时内反馈在岗人员名单。
+
+台中市网信办
+即日`,
+    attachments: [
+      { id: 'att-r1', name: '一级应急会商值守要求.pdf', size: '860 KB', type: 'pdf' }
+    ],
+    readCount: 38,
+    totalTargetCount: 86,
+    requireConfirm: true,
+    confirmCount: 22,
+    readers: [
+      { name: '李华', org: '西屯区宣传部', readTime: hoursAgo(1.5), confirmed: true },
+      { name: '王伟', org: '北屯区宣传部', readTime: hoursAgo(1.2), confirmed: true }
+    ]
+  },
+  {
+    id: 'NTC-RECALL-002',
+    title: '关于转发《生成式人工智能内容标识与溯源核查操作要点》的工作通知',
+    category: '工作提示',
+    priority: '重要',
+    scope: '直属网信部门',
+    targetOrgs: ['台中市网信办', '市公安局网安支队', '市融媒体中心', '西屯区宣传部'],
+    publisher: '张建国',
+    publishOrg: '台中市网信办',
+    publishTime: hoursAgo(6),
+    status: '已发布',
+    isPinned: false,
+    summary: '请各单位组织一线信息员学习 AI 内容标识与溯源核查要点，并于本周内完成内部传达。',
+    content: `各有关单位：
+
+为提升对 AIGC 合成内容的识别与核查能力，现将操作要点转发各单位，请结合属地业务组织学习宣贯，并在日常巡查中对照执行。
+
+台中市网信办
+即日`,
+    readCount: 52,
+    totalTargetCount: 68,
+    requireConfirm: false,
+    readers: [
+      { name: '陈明', org: '市公安局网安支队', readTime: hoursAgo(5) }
+    ]
+  },
+  {
+    id: 'NTC-RECALL-003',
+    title: '关于明日全市网信系统桌面推演参演人员二次确认的提醒',
+    category: '工作提示',
+    priority: '普通',
+    scope: '各区县宣传部',
+    targetOrgs: ['西屯区宣传部', '北屯区宣传部', '南屯区宣传部', '东湖区宣传处'],
+    publisher: '张建国 (综合协调科)',
+    publishOrg: '台中市网信办',
+    publishTime: hoursAgo(14),
+    status: '已发布',
+    isPinned: false,
+    summary: '请各区县于今日 18:00 前反馈最终参演名单，逾期按未确认处理。',
+    content: `各区县宣传部：
+
+请对照此前预通知确认明日桌面推演参演人员，并于今日 18:00 前通过系统回执确认。如有变更请同步说明原因。
+
+台中市网信办
+即日`,
+    readCount: 41,
+    totalTargetCount: 54,
+    requireConfirm: true,
+    confirmCount: 28
+  },
+  {
+    id: 'NTC-RECALL-004',
+    title: '关于开展周末重点平台巡查加力与敏感线索即时报送的部署通知',
+    category: '紧急通知',
+    priority: '紧急',
+    scope: '全网信系统',
+    targetOrgs: ['台中市网信办', '西屯区宣传部', '北屯区宣传部', '南屯区宣传部', '市融媒体中心'],
+    publisher: '张建国',
+    publishOrg: '台中市网信办',
+    publishTime: hoursAgo(20),
+    status: '已发布',
+    isPinned: false,
+    summary: '周末两天加密重点平台巡查频次，发现敏感线索按 15 分钟速报机制执行。',
+    content: `全网信系统各单位：
+
+本周末为重点保障节点，请加密抖音、微博、本地贴吧等阵地巡查，发现涉公共安全、民生热点敏感线索，严格按 15 分钟内初报要求执行。
+
+台中市网信办
+即日`,
+    attachments: [
+      { id: 'att-r4', name: '周末巡查重点清单.xlsx', size: '420 KB', type: 'excel' }
+    ],
+    readCount: 67,
+    totalTargetCount: 92,
+    requireConfirm: true,
+    confirmCount: 40
+  },
+  // ---------- 「我发布的」历史样例（可在「我发布的」看到，但已超 24h 不可撤回） ----------
+  {
+    id: 'NTC-MINE-005',
+    title: '关于本周全市舆情日报报送口径统一与模板更新的说明',
+    category: '业务通报',
+    priority: '普通',
+    scope: '各区县宣传部',
+    targetOrgs: ['西屯区宣传部', '北屯区宣传部', '南屯区宣传部'],
+    publisher: '张建国',
+    publishOrg: '台中市网信办',
+    publishTime: hoursAgo(36),
+    status: '已发布',
+    isPinned: false,
+    summary: '统一日报字段口径，更新附件模板，自下周一正式启用。',
+    content: `各区县宣传部：
+
+为减少重复填报与口径偏差，现更新舆情日报模板，请各单位自下一起按新模板报送。
+
+台中市网信办
+即日`,
+    readCount: 48,
+    totalTargetCount: 54,
+    requireConfirm: false
+  },
+  {
+    id: 'NTC-MINE-006',
+    title: '关于组织收看网络生态治理专题培训直播的通知',
+    category: '工作提示',
+    priority: '普通',
+    scope: '全网信系统',
+    targetOrgs: ['台中市网信办', '西屯区宣传部', '北屯区宣传部', '南屯区宣传部', '市教育局宣教科'],
+    publisher: '张建国 (培训专班)',
+    publishOrg: '台中市网信办',
+    publishTime: hoursAgo(72),
+    status: '已发布',
+    isPinned: false,
+    summary: '本周四下午组织专题培训直播，请各单位安排骨干信息员按时收看并做好笔记。',
+    content: `各单位：
+
+定于本周四 14:30 组织网络生态治理专题培训直播，请提前调试收看终端，培训结束后提交学习回执。
+
+台中市网信办
+即日`,
+    readCount: 110,
+    totalTargetCount: 128,
+    requireConfirm: true,
+    confirmCount: 96
+  },
+  {
+    id: 'NTC-MINE-007',
+    title: '关于上月虚假信息核查台账报送情况的内部通报',
+    category: '业务通报',
+    priority: '重要',
+    scope: '直属网信部门',
+    targetOrgs: ['台中市网信办', '市公安局网安支队', '西屯区宣传部'],
+    publisher: '张建国',
+    publishOrg: '台中市网信办',
+    publishTime: '2026-11-20 16:10',
+    status: '已撤回',
+    isPinned: false,
+    summary: '内部通报上月核查台账报送迟缓单位，督促限期补报（本条已撤回，仅作列表演示）。',
+    content: `有关单位：
+
+经核查，个别单位上月虚假信息核查台账报送不及时，请于本周内完成补报。本条为撤回演示样例。
+
+台中市网信办
+2026年11月20日`,
+    readCount: 18,
+    totalTargetCount: 42,
+    requireConfirm: false
+  },
   {
     id: 'NTC-20260904-001',
     title: '关于做好近期重点时期网络舆情全天候值班值守与即时报送工作的通知',
@@ -103,7 +290,7 @@ export const INITIAL_NOTICES: NoticeItem[] = [
     scope: '全网信系统',
     targetOrgs: ['台中市网信办', '西屯区宣传部', '北屯区宣传部', '南屯区宣传部', '市公安网安支队', '市应急管理局'],
     publisher: '张建国 (市网信办值班长)',
-    publishOrg: '台中市互联网信息办公室',
+    publishOrg: '台中市网信办',
     publishTime: '2026-09-04 09:30',
     status: '已发布',
     isPinned: true,
@@ -230,7 +417,6 @@ export const INITIAL_NOTICES: NoticeItem[] = [
     targetOrgs: ['台中市网信办', '市公安局网安支队', '市委统战部', '市融媒体中心'],
     publisher: '孙网安 (网安应急处)',
     publishOrg: '台中市网信办',
-    // 原型演示：落在当前演示日 24 小时窗口内，便于验证「限时撤回」
     publishTime: '2026-11-09 08:30',
     status: '已发布',
     isPinned: false,

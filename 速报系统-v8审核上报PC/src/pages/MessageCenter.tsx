@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, Inbox, RotateCcw, Search } from 'lucide-react';
 import type { NotificationItem, NotificationType } from '../types';
-import { NOTIFICATION_TYPE_META, isWithinRetention } from '../data/notifications';
+import {
+  ANNOUNCEMENT_URGENCY_META,
+  NOTIFICATION_TYPE_META,
+  TODO_TIMEOUT_TIP,
+  isWithinRetention
+} from '../data/notifications';
 import { AnnouncementModal } from '../components/AnnouncementModal';
-import { ReportOriginBadge } from '../components/ReportOriginBadge';
 
 type ReadTab = 'unread' | 'read';
 /** 已读列表类型筛选（未读不做类型筛） */
@@ -216,6 +220,11 @@ export const MessageCenter: React.FC<MessageCenterProps> = ({
               <ul className="divide-y divide-slate-100">
                 {paged.map((item) => {
                   const meta = NOTIFICATION_TYPE_META[item.type];
+                  const isTimeoutTodo = item.type === 'todo' && item.todoKind === 'timeout';
+                  const urgencyMeta =
+                    item.type === 'platform_notice' && item.urgency
+                      ? ANNOUNCEMENT_URGENCY_META[item.urgency]
+                      : null;
                   return (
                     <li key={item.id} className="group flex items-start gap-3 px-5 py-3.5 hover:bg-slate-50 transition-colors">
                       <span className="w-3.5 h-3.5 mt-1 shrink-0 inline-flex items-center justify-center">
@@ -227,9 +236,22 @@ export const MessageCenter: React.FC<MessageCenterProps> = ({
                       </span>
                       <button onClick={() => handleOpen(item)} className="min-w-0 flex-1 text-left cursor-pointer">
                         <span className="flex items-center gap-2 min-w-0">
-                          <span className={`text-[11px] font-semibold px-1.5 py-px rounded shrink-0 ${meta.tone}`}>
-                            {meta.label}
+                          <span
+                            className={`text-[11px] font-semibold px-1.5 py-px rounded shrink-0 ${
+                              isTimeoutTodo
+                                ? 'text-[#B91C1C] bg-[#FEE2E2]'
+                                : meta.tone
+                            }`}
+                          >
+                            {isTimeoutTodo ? '超时提醒' : meta.label}
                           </span>
+                          {urgencyMeta && item.urgency && (
+                            <span
+                              className={`text-[10px] font-bold px-1.5 py-px rounded border shrink-0 ${urgencyMeta.tone}`}
+                            >
+                              {item.urgency}
+                            </span>
+                          )}
                           <span
                             className={`text-sm truncate group-hover:text-[#1E5ABB] transition-colors ${
                               item.isUnread ? 'font-bold text-slate-900' : 'font-medium text-slate-600'
@@ -237,32 +259,26 @@ export const MessageCenter: React.FC<MessageCenterProps> = ({
                           >
                             {item.title}
                           </span>
-                          {item.originLabel && item.originLabel !== '识别中' && (
-                            <ReportOriginBadge label={item.originLabel} size="sm" className="shrink-0" />
-                          )}
-                          {item.type === 'todo' && item.todoKind === 'timeout' && (
-                            <>
-                              <span className="text-[10px] font-bold px-1.5 py-px rounded shrink-0 text-[#B91C1C] bg-[#FEE2E2] border border-[#FECACA]">
-                                超时提醒
-                              </span>
-                              <span
-                                className="text-xs font-medium text-[#DC2626] truncate min-w-0"
-                                title="已超规定时限（30分钟），请尽快审核"
-                              >
-                                已超规定时限（30分钟），请尽快审核
-                              </span>
-                            </>
-                          )}
                         </span>
-                        <span
-                          className={`mt-1 block text-xs truncate ${
-                            (item.contentHighlight || item.resultKind === 'rejected') && item.isUnread
-                              ? 'text-[#DC2626] font-medium'
-                              : 'text-slate-500'
-                          }`}
-                          title={item.content}
-                        >
-                          {item.content}
+                        <span className="mt-1 flex items-center gap-2 min-w-0 text-xs">
+                          <span
+                            className={`truncate ${
+                              (item.contentHighlight || item.resultKind === 'rejected') && item.isUnread
+                                ? 'text-[#DC2626] font-medium'
+                                : 'text-slate-500'
+                            }`}
+                            title={item.content}
+                          >
+                            {item.content}
+                          </span>
+                          {isTimeoutTodo && (
+                            <span
+                              className="shrink-0 text-xs font-medium text-[#DC2626] truncate max-w-[55%]"
+                              title={TODO_TIMEOUT_TIP}
+                            >
+                              {TODO_TIMEOUT_TIP}
+                            </span>
+                          )}
                         </span>
                       </button>
                       <div className="shrink-0 flex flex-col items-end gap-1.5 text-[11px]">

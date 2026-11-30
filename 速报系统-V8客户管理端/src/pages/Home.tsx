@@ -5,7 +5,7 @@ import { getOrganizationPathText } from '../components/OrgPathDisplay';
 import { resolveIdentification } from '../services/identificationService';
 import { getAuditArrivedAt } from '../services/reportWorkflowService';
 import { AuditDetail } from './AuditDetail';
-import { ChevronRight, RotateCcw, Inbox } from 'lucide-react';
+import { ChevronDown, ChevronRight, RotateCcw, Inbox } from 'lucide-react';
 
 interface HomeProps {
   reports: ReportItem[];
@@ -24,19 +24,74 @@ interface HomeProps {
   currentUser?: string;
 }
 
-/** 组织节点近7日运行矩阵（mock：各列均为近7日口径） */
-const subOrgMatrixRaw = [
-  { name: '北屯区宣传部', submitted: 18, pendingAudit: 11, auditing: 3, rejectedResend: 4, reporterActive: '3/9', auditorActive: '1/3', avgMinutes: 135 },
-  { name: '市市场监管局宣教科', submitted: 26, pendingAudit: 6, auditing: 2, rejectedResend: 2, reporterActive: '4/6', auditorActive: '1/2', avgMinutes: 70 },
-  { name: '中共台中市委宣传部(本级)', submitted: 86, pendingAudit: 5, auditing: 4, rejectedResend: 0, reporterActive: '6/6', auditorActive: '3/3', avgMinutes: 9 },
-  { name: '南屯区宣传部', submitted: 52, pendingAudit: 4, auditing: 2, rejectedResend: 2, reporterActive: '5/7', auditorActive: '2/2', avgMinutes: 56 },
-  { name: '西区宣传部', submitted: 71, pendingAudit: 3, auditing: 2, rejectedResend: 1, reporterActive: '8/10', auditorActive: '2/2', avgMinutes: 18 },
-  { name: '高新区管委会舆情室', submitted: 34, pendingAudit: 3, auditing: 1, rejectedResend: 1, reporterActive: '2/5', auditorActive: '1/2', avgMinutes: 35 },
-  { name: '台中市网信办直属队', submitted: 58, pendingAudit: 2, auditing: 2, rejectedResend: 1, reporterActive: '7/8', auditorActive: '2/2', avgMinutes: 14 },
-  { name: '市卫健委宣传处', submitted: 15, pendingAudit: 2, auditing: 1, rejectedResend: 1, reporterActive: '2/5', auditorActive: '1/2', avgMinutes: 40 },
-  { name: '东湖区宣传处', submitted: 41, pendingAudit: 1, auditing: 1, rejectedResend: 0, reporterActive: '6/6', auditorActive: '2/2', avgMinutes: 22 },
-  { name: '市教育局宣教科', submitted: 22, pendingAudit: 1, auditing: 0, rejectedResend: 0, reporterActive: '3/4', auditorActive: '2/2', avgMinutes: 25 },
-  { name: '市政务服务局', submitted: 9, pendingAudit: 1, auditing: 0, rejectedResend: 0, reporterActive: '1/3', auditorActive: '1/1', avgMinutes: 30 },
+type MatrixLeaf = {
+  id: string;
+  name: string;
+  submitted: number;
+  pendingAudit: number;
+  auditing: number;
+  rejectedResend: number;
+  reporterActive: string;
+  auditorActive: string;
+  avgMinutes: number;
+};
+
+type MatrixNode = MatrixLeaf & {
+  children?: MatrixLeaf[];
+};
+
+/** 组织节点近7日运行矩阵（mock：一级可展开查看子级；各列均为近7日口径） */
+const subOrgMatrixTreeRaw: MatrixNode[] = [
+  {
+    id: 'root-xcb',
+    name: '中共台中市委宣传部',
+    submitted: 0,
+    pendingAudit: 0,
+    auditing: 0,
+    rejectedResend: 0,
+    reporterActive: '0/0',
+    auditorActive: '0/0',
+    avgMinutes: 0,
+    children: [
+      { id: 'xcb-self', name: '中共台中市委宣传部(本级)', submitted: 86, pendingAudit: 5, auditing: 4, rejectedResend: 0, reporterActive: '6/6', auditorActive: '3/3', avgMinutes: 9 },
+      { id: 'xcb-xt', name: '西区宣传部', submitted: 71, pendingAudit: 3, auditing: 2, rejectedResend: 1, reporterActive: '8/10', auditorActive: '2/2', avgMinutes: 18 },
+      { id: 'xcb-nt', name: '南屯区宣传部', submitted: 52, pendingAudit: 4, auditing: 2, rejectedResend: 2, reporterActive: '5/7', auditorActive: '2/2', avgMinutes: 56 },
+      { id: 'xcb-bt', name: '北屯区宣传部', submitted: 18, pendingAudit: 11, auditing: 3, rejectedResend: 4, reporterActive: '3/9', auditorActive: '1/3', avgMinutes: 135 },
+      { id: 'xcb-dh', name: '东湖区宣传处', submitted: 41, pendingAudit: 1, auditing: 1, rejectedResend: 0, reporterActive: '6/6', auditorActive: '2/2', avgMinutes: 22 },
+    ],
+  },
+  {
+    id: 'root-wxb',
+    name: '台中市网信办',
+    submitted: 0,
+    pendingAudit: 0,
+    auditing: 0,
+    rejectedResend: 0,
+    reporterActive: '0/0',
+    auditorActive: '0/0',
+    avgMinutes: 0,
+    children: [
+      { id: 'wxb-direct', name: '台中市网信办直属队', submitted: 58, pendingAudit: 2, auditing: 2, rejectedResend: 1, reporterActive: '7/8', auditorActive: '2/2', avgMinutes: 14 },
+      { id: 'wxb-gx', name: '高新区管委会舆情室', submitted: 34, pendingAudit: 3, auditing: 1, rejectedResend: 1, reporterActive: '2/5', auditorActive: '1/2', avgMinutes: 35 },
+    ],
+  },
+  {
+    id: 'root-dept',
+    name: '市级部门宣教口',
+    submitted: 0,
+    pendingAudit: 0,
+    auditing: 0,
+    rejectedResend: 0,
+    reporterActive: '0/0',
+    auditorActive: '0/0',
+    avgMinutes: 0,
+    children: [
+      { id: 'dept-scjg', name: '市市场监管局宣教科', submitted: 26, pendingAudit: 6, auditing: 2, rejectedResend: 2, reporterActive: '4/6', auditorActive: '1/2', avgMinutes: 70 },
+      { id: 'dept-wjw', name: '市卫健委宣传处', submitted: 15, pendingAudit: 2, auditing: 1, rejectedResend: 1, reporterActive: '2/5', auditorActive: '1/2', avgMinutes: 40 },
+      { id: 'dept-jyj', name: '市教育局宣教科', submitted: 22, pendingAudit: 1, auditing: 0, rejectedResend: 0, reporterActive: '3/4', auditorActive: '2/2', avgMinutes: 25 },
+      { id: 'dept-zwfw', name: '市政务服务局', submitted: 9, pendingAudit: 1, auditing: 0, rejectedResend: 0, reporterActive: '1/3', auditorActive: '1/1', avgMinutes: 30 },
+    ],
+  },
 ];
 
 const parseActiveParts = (value: string) => {
@@ -51,10 +106,80 @@ const mergeParticipation = (reporterActive: string, auditorActive: string) => {
   return `${reporter.active + auditor.active}/${reporter.total + auditor.total}`;
 };
 
-const subOrgMatrixData = subOrgMatrixRaw.map((row) => ({
-  ...row,
-  participation: mergeParticipation(row.reporterActive, row.auditorActive),
-}));
+const sumActiveRatio = (values: string[]) => {
+  const total = values.reduce(
+    (acc, value) => {
+      const parts = parseActiveParts(value);
+      return { active: acc.active + parts.active, total: acc.total + parts.total };
+    },
+    { active: 0, total: 0 }
+  );
+  return `${total.active}/${total.total}`;
+};
+
+const aggregateChildren = (children: MatrixLeaf[]) => {
+  const submitted = children.reduce((sum, c) => sum + c.submitted, 0);
+  const pendingAudit = children.reduce((sum, c) => sum + c.pendingAudit, 0);
+  const auditing = children.reduce((sum, c) => sum + c.auditing, 0);
+  const rejectedResend = children.reduce((sum, c) => sum + c.rejectedResend, 0);
+  const reporterActive = sumActiveRatio(children.map((c) => c.reporterActive));
+  const auditorActive = sumActiveRatio(children.map((c) => c.auditorActive));
+  const weightedMinutes = children.reduce((sum, c) => sum + c.avgMinutes * Math.max(c.submitted, 1), 0);
+  const weight = children.reduce((sum, c) => sum + Math.max(c.submitted, 1), 0);
+  return {
+    submitted,
+    pendingAudit,
+    auditing,
+    rejectedResend,
+    reporterActive,
+    auditorActive,
+    avgMinutes: weight > 0 ? Math.round(weightedMinutes / weight) : 0,
+  };
+};
+
+type MatrixRow = {
+  id: string;
+  name: string;
+  submitted: number;
+  pendingAudit: number;
+  auditing: number;
+  rejectedResend: number;
+  participation: string;
+  avgMinutes: number;
+  depth: 0 | 1;
+  hasChildren: boolean;
+  childCount: number;
+};
+
+const buildMatrixNode = (node: MatrixNode): { parent: MatrixRow; children: MatrixRow[] } => {
+  const children = node.children ?? [];
+  const metrics = children.length > 0 ? aggregateChildren(children) : node;
+  const parent: MatrixRow = {
+    id: node.id,
+    name: node.name,
+    ...metrics,
+    participation: mergeParticipation(metrics.reporterActive, metrics.auditorActive),
+    depth: 0,
+    hasChildren: children.length > 0,
+    childCount: children.length,
+  };
+  const childRows: MatrixRow[] = children.map((child) => ({
+    id: child.id,
+    name: child.name,
+    submitted: child.submitted,
+    pendingAudit: child.pendingAudit,
+    auditing: child.auditing,
+    rejectedResend: child.rejectedResend,
+    participation: mergeParticipation(child.reporterActive, child.auditorActive),
+    avgMinutes: child.avgMinutes,
+    depth: 1,
+    hasChildren: false,
+    childCount: 0,
+  }));
+  return { parent, children: childRows };
+};
+
+const subOrgMatrixTree = subOrgMatrixTreeRaw.map(buildMatrixNode);
 
 const SORT_OPTIONS = {
   submitted: '累计上报',
@@ -108,6 +233,7 @@ export const Home: React.FC<HomeProps> = ({
 }) => {
   const [currentTime, setCurrentTime] = useState('2026-09-04 17:25');
   const [sortKey, setSortKey] = useState<SortKey>('submitted');
+  const [expandedOrgIds, setExpandedOrgIds] = useState<Set<string>>(() => new Set());
   const [drawerAuditReport, setDrawerAuditReport] = useState<ReportItem | null>(null);
 
   const pendingAudits = useMemo(
@@ -122,18 +248,39 @@ export const Home: React.FC<HomeProps> = ({
   // 顶部 KPI「今日上报」与矩阵近7日口径分离
   const todaySubmitted = 68;
 
-  const sortedOrgs = useMemo(() => {
-    const list = [...subOrgMatrixData];
-    if (sortKey === 'submitted') list.sort((a, b) => b.submitted - a.submitted);
-    if (sortKey === 'pending') list.sort((a, b) => b.pendingAudit - a.pendingAudit);
-    if (sortKey === 'auditing') list.sort((a, b) => b.auditing - a.auditing);
-    if (sortKey === 'rejected') list.sort((a, b) => b.rejectedResend - a.rejectedResend);
-    if (sortKey === 'participation') {
-      list.sort((a, b) => parseActiveRatio(b.participation) - parseActiveRatio(a.participation));
-    }
-    if (sortKey === 'avgTime') list.sort((a, b) => b.avgMinutes - a.avgMinutes);
-    return list;
-  }, [sortKey]);
+  const sortedMatrixRows = useMemo(() => {
+    const parents = [...subOrgMatrixTree];
+    const compare = (a: MatrixRow, b: MatrixRow) => {
+      if (sortKey === 'submitted') return b.submitted - a.submitted;
+      if (sortKey === 'pending') return b.pendingAudit - a.pendingAudit;
+      if (sortKey === 'auditing') return b.auditing - a.auditing;
+      if (sortKey === 'rejected') return b.rejectedResend - a.rejectedResend;
+      if (sortKey === 'participation') {
+        return parseActiveRatio(b.participation) - parseActiveRatio(a.participation);
+      }
+      if (sortKey === 'avgTime') return b.avgMinutes - a.avgMinutes;
+      return 0;
+    };
+    parents.sort((a, b) => compare(a.parent, b.parent));
+
+    const rows: MatrixRow[] = [];
+    parents.forEach(({ parent, children }) => {
+      rows.push(parent);
+      if (expandedOrgIds.has(parent.id) && children.length > 0) {
+        rows.push(...[...children].sort(compare));
+      }
+    });
+    return rows;
+  }, [sortKey, expandedOrgIds]);
+
+  const toggleOrgExpand = (orgId: string) => {
+    setExpandedOrgIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(orgId)) next.delete(orgId);
+      else next.add(orgId);
+      return next;
+    });
+  };
 
   const sortKeys = Object.keys(SORT_OPTIONS) as SortKey[];
 
@@ -333,7 +480,7 @@ export const Home: React.FC<HomeProps> = ({
         title={
           <>
             近7日运行矩阵
-            <span className="text-xs font-normal text-slate-400">{subOrgMatrixData.length}</span>
+            <span className="text-xs font-normal text-slate-400">{subOrgMatrixTree.length}</span>
           </>
         }
         extra={
@@ -388,23 +535,58 @@ export const Home: React.FC<HomeProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700 tabular-nums">
-              {sortedOrgs.map((org) => (
-                <tr key={org.name} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-2.5 px-2">
-                    <span className="block truncate font-medium text-slate-900" title={org.name}>
-                      {org.name}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-0.5 text-right">{org.submitted}</td>
-                  <td className="py-2.5 px-0.5 text-right">{org.pendingAudit}</td>
-                  <td className="py-2.5 px-0.5 text-right">{org.auditing}</td>
-                  <td className="py-2.5 px-0.5 text-right">{org.rejectedResend}</td>
-                  <td className="py-2.5 px-0.5 text-right text-slate-600">{org.participation}</td>
-                  <td className="py-2.5 px-2 text-right text-slate-600 whitespace-nowrap">
-                    {formatAvgAuditDuration(org.avgMinutes)}
-                  </td>
-                </tr>
-              ))}
+              {sortedMatrixRows.map((org) => {
+                const expanded = expandedOrgIds.has(org.id);
+                return (
+                  <tr
+                    key={org.id}
+                    className={`hover:bg-slate-50 transition-colors ${org.depth === 1 ? 'bg-slate-50/40' : ''}`}
+                  >
+                    <td className="py-2.5 px-2">
+                      <div
+                        className={`flex min-w-0 items-center gap-1 ${org.depth === 1 ? 'pl-5' : ''}`}
+                      >
+                        {org.hasChildren ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleOrgExpand(org.id)}
+                            className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                            title={expanded ? '收起子级组织' : '展开子级组织'}
+                            aria-expanded={expanded}
+                          >
+                            {expanded ? (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        ) : (
+                          <span className="inline-block h-3.5 w-3.5 shrink-0" aria-hidden />
+                        )}
+                        <span
+                          className={`min-w-0 truncate ${org.depth === 0 ? 'font-medium text-slate-900' : 'text-slate-700'}`}
+                          title={org.name}
+                        >
+                          {org.name}
+                        </span>
+                        {org.hasChildren && (
+                          <span className="shrink-0 text-[10px] text-slate-400 tabular-nums">
+                            {org.childCount}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-0.5 text-right">{org.submitted}</td>
+                    <td className="py-2.5 px-0.5 text-right">{org.pendingAudit}</td>
+                    <td className="py-2.5 px-0.5 text-right">{org.auditing}</td>
+                    <td className="py-2.5 px-0.5 text-right">{org.rejectedResend}</td>
+                    <td className="py-2.5 px-0.5 text-right text-slate-600">{org.participation}</td>
+                    <td className="py-2.5 px-2 text-right text-slate-600 whitespace-nowrap">
+                      {formatAvgAuditDuration(org.avgMinutes)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

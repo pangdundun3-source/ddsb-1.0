@@ -1,9 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { NoticeItem, NoticePerson } from '../types';
 import {
-  Building2,
   Users,
-  List,
   CheckCircle2,
   Check,
   Clock,
@@ -15,17 +13,12 @@ import {
   ShieldCheck,
   UserCheck,
   Phone,
-  Sparkles,
-  ChevronDown,
-  ChevronUp
+  Sparkles
 } from 'lucide-react';
 import {
   NOTICE_PERSONNEL,
-  NOTICE_GROUPS,
   getPersonnelByIds,
-  getDefaultPersonnelForOrgs,
-  getPersonnelByOrg,
-  getPersonnelByGroup
+  getDefaultPersonnelForOrgs
 } from '../data/noticeRecipients';
 
 interface NoticeReadStatusTrackerProps {
@@ -51,14 +44,10 @@ export const NoticeReadStatusTracker: React.FC<NoticeReadStatusTrackerProps> = (
   onConfirmRead,
   showToast
 }) => {
-  // Bottom Module Personnel View Mode: 'list' (明细清单) | 'byOrg' (按机构) | 'byGroup' (按专班)
-  const [viewMode, setViewMode] = useState<'list' | 'byOrg' | 'byGroup'>('list');
   // Filter tab: 'read' | 'unread' | 'all'
   const [filterTab, setFilterTab] = useState<'all' | 'read' | 'unread'>('read');
   // Expanded fullscreen modal state
   const [isFullscreen, setIsFullscreen] = useState(false);
-  // Collapsible org/group sections in grouped view
-  const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
 
   // 1. Resolve full recipient personnel roster with coherent read/sign statuses
   const allRecipients = useMemo<ResolvedRecipientPerson[]>(() => {
@@ -165,79 +154,57 @@ export const NoticeReadStatusTracker: React.FC<NoticeReadStatusTrackerProps> = (
     return list;
   }, [allRecipients, filterTab]);
 
-  // Grouped by organization map
-  const groupedByOrg = useMemo(() => {
-    const map: Record<string, ResolvedRecipientPerson[]> = {};
-    filteredRecipients.forEach((p) => {
-      if (!map[p.org]) map[p.org] = [];
-      map[p.org].push(p);
-    });
-    return map;
-  }, [filteredRecipients]);
-
-  // Grouped by special working group map
-  const groupedBySpecialGroup = useMemo(() => {
-    const map: Record<string, { groupTag?: string; members: ResolvedRecipientPerson[] }> = {};
-    NOTICE_GROUPS.forEach((g) => {
-      map[g.name] = { groupTag: g.tag, members: [] };
-    });
-    map['通用联络员组'] = { groupTag: '常规接收', members: [] };
-
-    filteredRecipients.forEach((p) => {
-      if (p.groups && p.groups.length > 0) {
-        p.groups.forEach((gName) => {
-          if (!map[gName]) map[gName] = { groupTag: '工作专班', members: [] };
-          map[gName].members.push(p);
-        });
-      } else {
-        map['通用联络员组'].members.push(p);
-      }
-    });
-
-    // Clean up empty groups
-    const result: Record<string, { groupTag?: string; members: ResolvedRecipientPerson[] }> = {};
-    Object.entries(map).forEach(([key, val]) => {
-      if (val.members.length > 0) result[key] = val;
-    });
-    return result;
-  }, [filteredRecipients]);
-
-  // Toggle collapse for org/group
-  const toggleCollapse = (key: string) => {
-    setCollapsedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
-
   // RENDER CONTENT BODY (Used both in sidebar card and expanded fullscreen dialog)
   const renderTrackerContent = (isModal = false) => {
     return (
-      <div className="space-y-4">
-        {/* ========================================================================= */}
-        {/* MODULE 1: 进度与统计指标卡片 (仅保留核心进度卡片，去除外层冗余嵌套)       */}
-        {/* ========================================================================= */}
-        <div className="space-y-1.5 bg-slate-50/70 p-3 rounded-xl border border-slate-200/80">
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center space-x-3 text-[11px]">
-              <span className="text-slate-600">
-                总送达：<strong className="text-slate-900 font-bold">{stats.total}</strong> 人
-              </span>
-              <span className="text-emerald-700">
-                已阅：<strong className="font-bold">{stats.read}</strong> 人
-              </span>
-              <span className="text-amber-700">
-                待查阅：<strong className="font-bold">{stats.unread}</strong> 人
-              </span>
+      <div className={`space-y-3 ${isModal ? '' : 'flex-1 min-h-0 flex flex-col'}`}>
+        {/* 进度 + 已阅/待查阅筛选（统计与筛选合一） */}
+        <div className="space-y-2.5 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center space-x-1.5 overflow-x-auto text-xs no-scrollbar min-w-0">
+              <button
+                type="button"
+                onClick={() => setFilterTab('all')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] whitespace-nowrap transition-colors cursor-pointer ${
+                  filterTab === 'all'
+                    ? 'bg-slate-800 text-white shadow-2xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                全部 {stats.total}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterTab((prev) => (prev === 'read' ? 'all' : 'read'))}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] whitespace-nowrap transition-colors cursor-pointer flex items-center space-x-1 ${
+                  filterTab === 'read'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/60'
+                }`}
+              >
+                <Check className="w-2.5 h-2.5" />
+                <span>已阅 {stats.read}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterTab((prev) => (prev === 'unread' ? 'all' : 'unread'))}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] whitespace-nowrap transition-colors cursor-pointer flex items-center space-x-1 ${
+                  filterTab === 'unread'
+                    ? 'bg-amber-500 text-white shadow-2xs'
+                    : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200/60'
+                }`}
+              >
+                <Clock className="w-2.5 h-2.5" />
+                <span>待查阅 {stats.unread}</span>
+              </button>
             </div>
-            <div className="text-[11px] font-mono font-bold text-slate-600">
+            <span className="text-[11px] font-mono font-bold text-slate-600 shrink-0">
               {stats.read}/{stats.total}
-            </div>
+              <span className="text-slate-400 font-normal ml-1">({stats.readRate}%)</span>
+            </span>
           </div>
 
-          <div className="w-full h-2.5 bg-slate-200/60 rounded-full overflow-hidden p-0.5 flex border border-slate-200/50">
+          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
                 stats.readRate >= 80
@@ -251,366 +218,104 @@ export const NoticeReadStatusTracker: React.FC<NoticeReadStatusTrackerProps> = (
           </div>
         </div>
 
-        {/* ========================================================================= */}
-        {/* MODULE 2: 查阅明细                                          */}
-        {/* ========================================================================= */}
-        <div className="space-y-3">
-          {/* Module 2 Header & View Mode Switcher */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-            <div className="flex items-center space-x-2">
-              <UserCheck className="w-4 h-4 text-emerald-600" />
-              <h3 className="text-xs font-black text-slate-900">
-                查阅明细 ({filteredRecipients.length}人)
-              </h3>
+        {/* 人员明细列表 */}
+        <div
+          className={`${
+            isModal ? 'max-h-[560px]' : 'flex-1 min-h-0'
+          } overflow-y-auto space-y-2 pr-1`}
+        >
+          {filteredRecipients.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 space-y-2 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+              <Users className="w-6 h-6 text-slate-300 mx-auto" />
+              <p className="text-xs font-medium text-slate-600">未检索到匹配的受送达责任人</p>
+              <p className="text-[11px] text-slate-400">可尝试调整上方筛选标签</p>
             </div>
+          ) : (
+            <div className="space-y-1.5">
+              {filteredRecipients.map((person) => {
+                const isUserCurrent = person.name === currentUser;
 
-            {/* Three View Modes: List vs byOrg vs byGroup (Identical to NoticeRecipientSelector) */}
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs shrink-0 self-end sm:self-auto">
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                className={`px-2 py-0.5 rounded flex items-center space-x-1 cursor-pointer transition-all ${
-                  viewMode === 'list'
-                    ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title="人员清单明细视图"
-              >
-                <List className="w-3 h-3" />
-                <span className="text-[11px]">明细</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('byOrg')}
-                className={`px-2 py-0.5 rounded flex items-center space-x-1 cursor-pointer transition-all ${
-                  viewMode === 'byOrg'
-                    ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title="按所属机构归集展示"
-              >
-                <Building2 className="w-3 h-3" />
-                <span className="text-[11px]">按机构</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('byGroup')}
-                className={`px-2 py-0.5 rounded flex items-center space-x-1 cursor-pointer transition-all ${
-                  viewMode === 'byGroup'
-                    ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title="按关联群组归集展示"
-              >
-                <Users className="w-3 h-3" />
-                <span className="text-[11px]">按群组</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Status Chips Filter & Export Action */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-            {/* Filter Status Chips */}
-            <div className="flex items-center space-x-1 overflow-x-auto pb-0.5 text-xs no-scrollbar">
-              <button
-                type="button"
-                onClick={() => setFilterTab((prev) => (prev === 'read' ? 'all' : 'read'))}
-                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] whitespace-nowrap transition-colors cursor-pointer flex items-center space-x-1 ${
-                  filterTab === 'read'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/60'
-                }`}
-              >
-                <Check className="w-2.5 h-2.5" />
-                <span>已读 ({stats.read})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterTab((prev) => (prev === 'unread' ? 'all' : 'unread'))}
-                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] whitespace-nowrap transition-colors cursor-pointer flex items-center space-x-1 ${
-                  filterTab === 'unread'
-                    ? 'bg-amber-500 text-white shadow-2xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <Clock className="w-2.5 h-2.5" />
-                <span>待查阅 ({stats.unread})</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Personnel Cards Body */}
-          <div className={`${isModal ? 'max-h-[560px]' : 'max-h-[380px]'} overflow-y-auto space-y-2 pr-1`}>
-            {filteredRecipients.length === 0 ? (
-              <div className="py-10 text-center text-slate-400 space-y-2 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
-                <Users className="w-6 h-6 text-slate-300 mx-auto" />
-                <p className="text-xs font-medium text-slate-600">未检索到匹配的受送达责任人</p>
-                <p className="text-[11px] text-slate-400">可尝试调整搜索关键字或重置上方筛选标签</p>
-              </div>
-            ) : viewMode === 'list' ? (
-              /* ===================================================================== */
-              /* VIEW MODE 1: 明细清单 (FLAT ROSTER LISTING - Same as Selector)         */
-              /* ===================================================================== */
-              <div className="space-y-1.5">
-                {filteredRecipients.map((person) => {
-                  const isUserCurrent = person.name === currentUser;
-
-                  return (
-                    <div
-                      key={person.id}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
-                        person.isRead
-                          ? 'bg-slate-50/60 hover:bg-white border-slate-200/80 hover:shadow-2xs'
-                          : 'bg-amber-50/30 hover:bg-amber-50/60 border-amber-200/80 shadow-2xs'
-                      }`}
-                    >
-                      {/* Left: Avatar, Name, Role, Org, Phone */}
-                      <div className="flex items-center space-x-2.5 min-w-0 flex-1">
-                        <div
-                          className={`w-7 h-7 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs ${
-                            person.isRead
-                              ? 'bg-blue-100 text-[#1E5ABB]'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {person.name.slice(0, 1)}
-                        </div>
-
-                        <div className="truncate min-w-0 flex-1">
-                          <div className="flex items-center space-x-1.5 truncate">
-                            <span className="font-bold text-xs text-slate-900 truncate">
-                              {person.name}
-                            </span>
-                            {isUserCurrent && (
-                              <span className="text-[10px] bg-blue-100 text-blue-700 px-1 py-0.2 rounded font-bold shrink-0">
-                                我
-                              </span>
-                            )}
-                            <span className="text-[10px] text-slate-500 bg-white px-1.5 py-0.2 rounded border border-slate-200 shrink-0">
-                              {person.role}
-                            </span>
-                          </div>
-
-                          {/* Org & Phone Linkage */}
-                          <div className="text-[10px] text-slate-500 truncate flex items-center space-x-1.5 mt-0.5">
-                            <span className="truncate text-slate-600 font-medium">{person.org}</span>
-                            <span className="text-slate-300">·</span>
-                            <span className="font-mono text-slate-400 shrink-0">{person.phone}</span>
-                          </div>
-                        </div>
+                return (
+                  <div
+                    key={person.id}
+                    className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
+                      person.isRead
+                        ? 'bg-slate-50/60 hover:bg-white border-slate-200/80 hover:shadow-2xs'
+                        : 'bg-amber-50/30 hover:bg-amber-50/60 border-amber-200/80 shadow-2xs'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2.5 min-w-0 flex-1">
+                      <div
+                        className={`w-7 h-7 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs ${
+                          person.isRead
+                            ? 'bg-blue-100 text-[#1E5ABB]'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {person.name.slice(0, 1)}
                       </div>
 
-                      {/* Right: Read Status Badge & Action */}
-                      <div className="flex items-center space-x-2 shrink-0 ml-2">
-                        {person.isRead ? (
-                          <div className="flex flex-col items-end">
-                            <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[11px] font-bold rounded-md border border-emerald-200 flex items-center space-x-1">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                              <span>已读</span>
+                      <div className="truncate min-w-0 flex-1">
+                        <div className="flex items-center space-x-1.5 truncate">
+                          <span className="font-bold text-xs text-slate-900 truncate">
+                            {person.name}
+                          </span>
+                          {isUserCurrent && (
+                            <span className="text-[10px] bg-blue-100 text-blue-700 px-1 py-0.2 rounded font-bold shrink-0">
+                              我
                             </span>
-                            {person.readTime && (
-                              <span className="text-[9px] text-slate-400 font-mono mt-0.5">
-                                {person.readTime.split(' ')[1] || person.readTime}
+                          )}
+                          <span className="text-slate-300 shrink-0">·</span>
+                          <span className="text-[11px] text-slate-500 truncate">
+                            {person.org}
+                          </span>
+                        </div>
+
+                        <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">
+                          {person.phone}
+                        </div>
+                        {person.groups.length > 0 && (
+                          <div className="flex items-center gap-1 flex-wrap mt-1">
+                            {person.groups.map((g) => (
+                              <span
+                                key={g}
+                                className="text-[10px] text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100"
+                              >
+                                {g}
                               </span>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="flex items-center space-x-1.5">
-                            <span className="px-2 py-0.5 bg-amber-50 text-amber-700 text-[11px] font-bold rounded-md border border-amber-200 flex items-center space-x-1">
-                              <Clock className="w-3 h-3 text-amber-500" />
-                              <span>待查阅</span>
-                            </span>
+                            ))}
                           </div>
                         )}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            ) : viewMode === 'byOrg' ? (
-              /* ===================================================================== */
-              /* VIEW MODE 2: 按所属机构归集展示 (GROUPED BY ORGANIZATION)              */
-              /* ===================================================================== */
-              <div className="space-y-2.5">
-                {(Object.entries(groupedByOrg) as [string, ResolvedRecipientPerson[]][]).map(([orgName, members]) => {
-                  const orgReadCount = members.filter((m) => m.isRead).length;
-                  const orgUnreadCount = members.length - orgReadCount;
-                  const orgRate = members.length > 0 ? Math.round((orgReadCount / members.length) * 100) : 0;
-                  const isCollapsed = collapsedKeys.has(`org-${orgName}`);
 
-                  return (
-                    <div
-                      key={orgName}
-                      className="bg-slate-50 rounded-xl p-3 border border-slate-200/80 space-y-2"
-                    >
-                      {/* Org Header Bar */}
-                      <div className="flex items-center justify-between gap-2 border-b border-slate-200/60 pb-1.5">
-                        <button
-                          type="button"
-                          onClick={() => toggleCollapse(`org-${orgName}`)}
-                          className="flex items-center space-x-1.5 text-xs font-bold text-slate-800 text-left cursor-pointer truncate min-w-0"
-                        >
-                          <Building2 className="w-3.5 h-3.5 text-[#1E5ABB] shrink-0" />
-                          <span className="truncate">{orgName}</span>
-                          <span
-                            className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold shrink-0 ${
-                              orgUnreadCount === 0
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            已阅 {orgReadCount}/{members.length} ({orgRate}%)
+                    <div className="flex items-center space-x-2 shrink-0 ml-2">
+                      {person.isRead ? (
+                        <div className="flex flex-col items-end">
+                          <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[11px] font-bold rounded-md border border-emerald-200 flex items-center space-x-1">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            <span>已读</span>
                           </span>
-                          {isCollapsed ? (
-                            <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
-                          ) : (
-                            <ChevronUp className="w-3 h-3 text-slate-400 shrink-0" />
-                          )}
-                        </button>
-                      </div>
-
-                      {/* Member Sub-grid (Same clean card design) */}
-                      {!isCollapsed && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
-                          {members.map((m) => (
-                            <div
-                              key={m.id}
-                              className={`border rounded-xl p-2 text-xs flex items-center justify-between shadow-2xs ${
-                                m.isRead
-                                  ? 'bg-white border-slate-200/80'
-                                  : 'bg-amber-50/40 border-amber-200'
-                              }`}
-                            >
-                              <div className="truncate min-w-0 pr-1">
-                                <div className="flex items-center space-x-1 truncate">
-                                  <span className="font-bold text-slate-900">{m.name}</span>
-                                  <span className="text-[10px] text-slate-400 font-normal">
-                                    ({m.role})
-                                  </span>
-                                </div>
-                                <div className="text-[10px] text-slate-400 font-mono truncate">{m.phone}</div>
-                              </div>
-
-                              <div className="shrink-0 flex items-center space-x-1">
-                                {m.isRead ? (
-                                  <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded flex items-center space-x-0.5 border border-emerald-200">
-                                    <Check className="w-2.5 h-2.5" />
-                                    <span>已阅</span>
-                                  </span>
-                                ) : (
-                                  <span className="px-1.5 py-0.5 bg-amber-50 text-amber-700 text-[10px] font-bold rounded flex items-center space-x-0.5 border border-amber-200">
-                                    <Clock className="w-2.5 h-2.5 text-amber-500" />
-                                    <span>待查阅</span>
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              /* ===================================================================== */
-              /* VIEW MODE 3: 按关联专班归集展示 (GROUPED BY SPECIAL WORKING GROUP)     */
-              /* ===================================================================== */
-              <div className="space-y-2.5">
-                {(Object.entries(groupedBySpecialGroup) as [string, { groupTag?: string; members: ResolvedRecipientPerson[] }][]).map(([groupName, groupData]) => {
-                  const members = groupData.members;
-                  const readCount = members.filter((m) => m.isRead).length;
-                  const unreadCount = members.length - readCount;
-                  const rate = members.length > 0 ? Math.round((readCount / members.length) * 100) : 0;
-                  const isCollapsed = collapsedKeys.has(`grp-${groupName}`);
-
-                  return (
-                    <div
-                      key={groupName}
-                      className="bg-slate-50 rounded-xl p-3 border border-slate-200/80 space-y-2"
-                    >
-                      {/* Group Header */}
-                      <div className="flex items-center justify-between gap-2 border-b border-slate-200/60 pb-1.5">
-                        <button
-                          type="button"
-                          onClick={() => toggleCollapse(`grp-${groupName}`)}
-                          className="flex items-center space-x-1.5 text-xs font-bold text-slate-800 text-left cursor-pointer truncate min-w-0"
-                        >
-                          <Users className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                          <span className="truncate">{groupName}</span>
-                          {groupData.groupTag && (
-                            <span className="text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.2 rounded font-normal shrink-0 border border-indigo-200/60">
-                              {groupData.groupTag}
+                          {person.readTime && (
+                            <span className="text-[9px] text-slate-400 font-mono mt-0.5 whitespace-nowrap">
+                              {person.readTime}
                             </span>
                           )}
-                          <span
-                            className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold shrink-0 ${
-                              unreadCount === 0
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-indigo-100 text-indigo-800'
-                            }`}
-                          >
-                            已阅 {readCount}/{members.length} ({rate}%)
+                        </div>
+                      ) : (
+                        <div className="flex items-center space-x-1.5">
+                          <span className="px-2 py-0.5 bg-amber-50 text-amber-700 text-[11px] font-bold rounded-md border border-amber-200 flex items-center space-x-1">
+                            <Clock className="w-3 h-3 text-amber-500" />
+                            <span>待查阅</span>
                           </span>
-                          {isCollapsed ? (
-                            <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
-                          ) : (
-                            <ChevronUp className="w-3 h-3 text-slate-400 shrink-0" />
-                          )}
-                        </button>
-                      </div>
-
-                      {/* Group Members Grid */}
-                      {!isCollapsed && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
-                          {members.map((m) => (
-                            <div
-                              key={m.id}
-                              className={`border rounded-xl p-2 text-xs flex items-center justify-between shadow-2xs ${
-                                m.isRead
-                                  ? 'bg-white border-slate-200/80'
-                                  : 'bg-amber-50/40 border-amber-200'
-                              }`}
-                            >
-                              <div className="truncate min-w-0 pr-1">
-                                <div className="flex items-center space-x-1 truncate">
-                                  <span className="font-bold text-slate-900">{m.name}</span>
-                                  <span className="text-[10px] text-slate-400 font-normal">
-                                    ({m.role})
-                                  </span>
-                                </div>
-                                <div className="text-[10px] text-slate-500 truncate">{m.org}</div>
-                              </div>
-
-                              <div className="shrink-0 flex items-center space-x-1">
-                                {m.isRead ? (
-                                  <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded flex items-center space-x-0.5 border border-emerald-200">
-                                    <Check className="w-2.5 h-2.5" />
-                                    <span>已阅</span>
-                                  </span>
-                                ) : (
-                                  <span className="px-1.5 py-0.5 bg-amber-50 text-amber-700 text-[10px] font-bold rounded flex items-center space-x-0.5 border border-amber-200">
-                                    <Clock className="w-2.5 h-2.5 text-amber-500" />
-                                    <span>待查阅</span>
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ))}
                         </div>
                       )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Footer Audit Summary */}
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-            <span>电子送达监督认证 · 责任落实至人</span>
-            <span>查阅进度联动更新</span>
-          </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -619,13 +324,14 @@ export const NoticeReadStatusTracker: React.FC<NoticeReadStatusTrackerProps> = (
   return (
     <>
       {/* Default Sidebar Container in Detail View (Matching NoticeRecipientSelector aesthetic) */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
+      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs h-full flex flex-col min-h-0 space-y-4">
         {/* Module Master Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center space-x-2">
-            <UserCheck className="w-4 h-4 text-[#1E5ABB]" />
-            <h3 className="text-xs font-bold text-slate-900">查阅状态</h3>
-          </div>
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3 shrink-0">
+          <UserCheck className="w-4 h-4 text-[#1E5ABB]" />
+          <h3 className="text-xs font-bold text-slate-900">查阅状态</h3>
+          <span className="text-[11px] text-slate-500">
+            人员明细 <strong className="text-[#1E5ABB] font-bold">{stats.total}</strong> 人
+          </span>
         </div>
 
         {renderTrackerContent(false)}
@@ -636,16 +342,16 @@ export const NoticeReadStatusTracker: React.FC<NoticeReadStatusTrackerProps> = (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white rounded-3xl max-w-4xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#1E5ABB] text-white flex items-center justify-center shadow-xs">
+            <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div className="flex items-center space-x-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-[#1E5ABB] text-white flex items-center justify-center shadow-xs shrink-0">
                   <UserCheck className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-slate-900">
                     公文受送达人员查阅与签收全景明细看板
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5 truncate">
                     公文编号：{notice.id} · 标题：{notice.title}
                   </p>
                 </div>
@@ -653,7 +359,7 @@ export const NoticeReadStatusTracker: React.FC<NoticeReadStatusTrackerProps> = (
               <button
                 type="button"
                 onClick={() => setIsFullscreen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>

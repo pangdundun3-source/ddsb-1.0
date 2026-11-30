@@ -1,26 +1,28 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Building2,
   Users,
-  Check,
   X,
-  Trash2,
   UserCheck,
   CheckSquare,
   Square,
-  MinusSquare,
-  Layers,
-  Tag
+  Search,
+  Tag,
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react';
 import {
-  NOTICE_AVAILABLE_ORGS,
+  NOTICE_ORG_TREE,
   NOTICE_GROUPS,
-  NOTICE_PERSONNEL,
+  filterOrgTree,
+  findOrgNodeByName,
   getPersonnelByIds,
   getPersonnelByOrg,
+  getPersonnelByOrgSubtree,
   getPersonnelByGroup,
+  getPersonnelIdsByConditions,
   getOrgsFromPersonnelIds,
-  getGroupsFromPersonnelIds
+  type NoticeOrgTreeNode
 } from '../data/noticeRecipients';
 
 interface NoticeRecipientSelectorProps {
@@ -31,6 +33,42 @@ interface NoticeRecipientSelectorProps {
   onPrimaryChange?: (primaryIds: string[]) => void;
 }
 
+const inferInitialOrgIds = (targetOrgs: string[], targetPersonnelIds: string[]) => {
+  const ids = new Set<string>();
+  const personnelSet = new Set(targetPersonnelIds);
+
+  targetOrgs.forEach((orgName) => {
+    const node = findOrgNodeByName(NOTICE_ORG_TREE, orgName);
+    if (node) ids.add(node.id);
+  });
+
+  // 编辑回填：若整组人员都在名单中，也视为该组织条件已选
+  const walk = (nodes: NoticeOrgTreeNode[]) => {
+    nodes.forEach((node) => {
+      const members = getPersonnelByOrgSubtree(node);
+      if (members.length > 0 && members.every((m) => personnelSet.has(m.id))) {
+        ids.add(node.id);
+      }
+      if (node.children?.length) walk(node.children);
+    });
+  };
+  if (targetPersonnelIds.length > 0) walk(NOTICE_ORG_TREE);
+
+  return ids;
+};
+
+const inferInitialGroupNames = (targetPersonnelIds: string[]) => {
+  const names = new Set<string>();
+  const personnelSet = new Set(targetPersonnelIds);
+  NOTICE_GROUPS.forEach((group) => {
+    const members = getPersonnelByGroup(group.name);
+    if (members.length > 0 && members.every((m) => personnelSet.has(m.id))) {
+      names.add(group.name);
+    }
+  });
+  return names;
+};
+
 export const NoticeRecipientSelector: React.FC<NoticeRecipientSelectorProps> = ({
   targetOrgs,
   targetPersonnelIds,
@@ -38,115 +76,189 @@ export const NoticeRecipientSelector: React.FC<NoticeRecipientSelectorProps> = (
   primaryPersonnelIds = [],
   onPrimaryChange
 }) => {
-  // Top Selector Tab: 'org' (按机构) | 'group' (按群组)
-  const [filterMode, setFilterMode] = useState<'org' | 'group'>('org');
-  const [filterKeyword, setFilterKeyword] = useState('');
-
-  // Secondary operation states for Selected Personnel Module
+  const [orgKeyword, setOrgKeyword] = useState('');
+  const [groupKeyword, setGroupKeyword] = useState('');
   const [selectedKeyword, setSelectedKeyword] = useState('');
-  const [batchSelectedIds, setBatchSelectedIds] = useState<Set<string>>(new Set());
+  const [collapsedOrgIds, setCollapsedOrgIds] = useState<Set<string>>(new Set());
 
-  // Memoized selected personnel list
-  const selectedPersonnelList = useMemo(() => {
-    return getPersonnelByIds(targetPersonnelIds);
-  }, [targetPersonnelIds]);
+  /** 左侧条件：组织节点 / 群组（与右侧排除解耦） */
+  const [selectedOrgIds, setSelectedOrgIds] = useState<Set<string>>(() =>
+    inferInitialOrgIds(targetOrgs, targetPersonnelIds)
+  );
+  const [selectedGroupNames, setSelectedGroupNames] = useState<Set<string>>(() =>
+    inferInitialGroupNames(targetPersonnelIds)
+  );
+  /** 右侧移除的人员：条件仍保留，仅从明细中排除 */
+  const [excludedIds, setExcludedIds] = useState<Set<string>>(() => {
+    const fromConditions = new Set(
+      getPersonnelIdsByConditions(
+        inferInitialOrgIds(targetOrgs, targetPersonnelIds),
+        inferInitialGroupNames(targetPersonnelIds)
+      )
+    );
+    const current = new Set(targetPersonnelIds);
+    const excluded = new Set<string>();
+    fromConditions.forEach((id) => {
+      if (!current.has(id)) excluded.add(id);
+    });
+    return excluded;
+  });
 
-  // Set of selected IDs for instant O(1) lookup
-  const selectedIdSet = useMemo(() => {
-    return new Set(targetPersonnelIds);
-  }, [targetPersonnelIds]);
+  /** 不在当前条件并集内、但名单里已有的人（编辑回填 / 历史数据） */
+  const [extraIds, setExtraIds] = useState<Set<string>>(() => {
+    const fromConditions = new Set(
+      getPersonnelIdsByConditions(
+        inferInitialOrgIds(targetOrgs, targetPersonnelIds),
+        inferInitialGroupNames(targetPersonnelIds)
+      )
+    );
+    const extra = new Set<string>();
+    targetPersonnelIds.forEach((id) => {
+      if (!fromConditions.has(id)) extra.add(id);
+    });
+    return extra;
+  });
 
-  // Set of primary personnel IDs
-  const primaryIdSet = useMemo(() => {
-    return new Set(primaryPersonnelIds);
-  }, [primaryPersonnelIds]);
+  const onChangeRef = useRef(onChange);
+  const onPrimaryChangeRef = useRef(onPrimaryChange);
+  const primaryRef = useRef(primaryPersonnelIds);
+  onChangeRef.current = onChange;
+  onPrimaryChangeRef.current = onPrimaryChange;
+  primaryRef.current = primaryPersonnelIds;
 
-  // Involved groups count derived from selected personnel
-  const involvedGroups = useMemo(() => {
-    return getGroupsFromPersonnelIds(targetPersonnelIds);
-  }, [targetPersonnelIds]);
+  const conditionPersonnelIds = useMemo(
+    () => getPersonnelIdsByConditions(selectedOrgIds, selectedGroupNames),
+    [selectedOrgIds, selectedGroupNames]
+  );
 
-  // Helper to update selection and synchronize targetOrgs automatically
-  const updatePersonnelSelection = (newIds: string[]) => {
-    const uniqueIds = Array.from(new Set(newIds));
-    const newOrgs = getOrgsFromPersonnelIds(uniqueIds);
-    onChange(newOrgs, uniqueIds);
-    // Cleanup batch selection of removed IDs
-    setBatchSelectedIds((prev) => {
-      const next = new Set<string>();
-      prev.forEach((id) => {
-        if (uniqueIds.includes(id)) next.add(id);
+  const effectivePersonnelIds = useMemo(() => {
+    const ids = new Set<string>();
+    conditionPersonnelIds.forEach((id) => {
+      if (!excludedIds.has(id)) ids.add(id);
+    });
+    extraIds.forEach((id) => ids.add(id));
+    return Array.from(ids);
+  }, [conditionPersonnelIds, excludedIds, extraIds]);
+
+  // 条件 / 排除变更后同步到父级
+  useEffect(() => {
+    const nextOrgs = getOrgsFromPersonnelIds(effectivePersonnelIds);
+    const sameIds =
+      effectivePersonnelIds.length === targetPersonnelIds.length &&
+      effectivePersonnelIds.every((id) => targetPersonnelIds.includes(id));
+    const sameOrgs =
+      nextOrgs.length === targetOrgs.length && nextOrgs.every((o) => targetOrgs.includes(o));
+    if (sameIds && sameOrgs) return;
+
+    onChangeRef.current(nextOrgs, effectivePersonnelIds);
+    if (onPrimaryChangeRef.current) {
+      onPrimaryChangeRef.current(primaryRef.current.filter((id) => effectivePersonnelIds.includes(id)));
+    }
+    // 仅在本地条件推导结果变化时同步；避免跟 props 互相打架
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectivePersonnelIds]);
+
+  const selectedPersonnelList = useMemo(
+    () => getPersonnelByIds(effectivePersonnelIds),
+    [effectivePersonnelIds]
+  );
+
+  const commitConditions = (
+    nextOrgIds: Set<string>,
+    nextGroupNames: Set<string>,
+    nextExcluded: Set<string>
+  ) => {
+    setSelectedOrgIds(nextOrgIds);
+    setSelectedGroupNames(nextGroupNames);
+    // 清理已不在条件并集中的排除项
+    const stillRelevant = new Set(getPersonnelIdsByConditions(nextOrgIds, nextGroupNames));
+    const cleanedExcluded = new Set<string>();
+    nextExcluded.forEach((id) => {
+      if (stillRelevant.has(id)) cleanedExcluded.add(id);
+    });
+    setExcludedIds(cleanedExcluded);
+  };
+
+  const handleToggleOrgNode = (node: NoticeOrgTreeNode) => {
+    const nextOrgIds = new Set(selectedOrgIds);
+    const nextExcluded = new Set(excludedIds);
+
+    if (nextOrgIds.has(node.id)) {
+      nextOrgIds.delete(node.id);
+    } else {
+      nextOrgIds.add(node.id);
+      // 重新勾选条件时，恢复该条件下被排除的人
+      getPersonnelByOrgSubtree(node).forEach((p) => nextExcluded.delete(p.id));
+    }
+
+    commitConditions(nextOrgIds, selectedGroupNames, nextExcluded);
+  };
+
+  const handleToggleGroup = (groupName: string) => {
+    const nextGroupNames = new Set(selectedGroupNames);
+    const nextExcluded = new Set(excludedIds);
+
+    if (nextGroupNames.has(groupName)) {
+      nextGroupNames.delete(groupName);
+    } else {
+      nextGroupNames.add(groupName);
+      getPersonnelByGroup(groupName).forEach((p) => nextExcluded.delete(p.id));
+    }
+
+    commitConditions(selectedOrgIds, nextGroupNames, nextExcluded);
+  };
+
+  const handleRemoveSinglePerson = (personId: string) => {
+    if (conditionPersonnelIds.includes(personId)) {
+      setExcludedIds((prev) => {
+        const next = new Set(prev);
+        next.add(personId);
+        return next;
       });
+    }
+    setExtraIds((prev) => {
+      if (!prev.has(personId)) return prev;
+      const next = new Set(prev);
+      next.delete(personId);
       return next;
     });
-    // Cleanup primary personnel
-    if (onPrimaryChange) {
-      onPrimaryChange(primaryPersonnelIds.filter((id) => uniqueIds.includes(id)));
-    }
-  };
-
-  // Toggle entire organization (No individual personnel shown above, pure org selection)
-  const handleToggleOrg = (orgName: string) => {
-    const orgMembers = getPersonnelByOrg(orgName);
-    const orgMemberIds = orgMembers.map((m) => m.id);
-    const allSelected = orgMemberIds.length > 0 && orgMemberIds.every((id) => selectedIdSet.has(id));
-
-    if (allSelected) {
-      const next = targetPersonnelIds.filter((id) => !orgMemberIds.includes(id));
-      updatePersonnelSelection(next);
-    } else {
-      const next = Array.from(new Set([...targetPersonnelIds, ...orgMemberIds]));
-      updatePersonnelSelection(next);
-    }
-  };
-
-  // Toggle entire group (No individual personnel shown above, pure group selection)
-  const handleToggleGroup = (groupName: string) => {
-    const groupMembers = getPersonnelByGroup(groupName);
-    const groupMemberIds = groupMembers.map((m) => m.id);
-    const allSelected = groupMemberIds.length > 0 && groupMemberIds.every((id) => selectedIdSet.has(id));
-
-    if (allSelected) {
-      const next = targetPersonnelIds.filter((id) => !groupMemberIds.includes(id));
-      updatePersonnelSelection(next);
-    } else {
-      const next = Array.from(new Set([...targetPersonnelIds, ...groupMemberIds]));
-      updatePersonnelSelection(next);
-    }
-  };
-
-  // Quick shortcuts for top selection
-  const handleSelectAll = () => {
-    const allIds = NOTICE_PERSONNEL.map((p) => p.id);
-    updatePersonnelSelection(allIds);
   };
 
   const handleClearAll = () => {
+    setSelectedOrgIds(new Set());
+    setSelectedGroupNames(new Set());
+    setExcludedIds(new Set());
+    setExtraIds(new Set());
     onChange([], []);
-    setBatchSelectedIds(new Set());
     if (onPrimaryChange) onPrimaryChange([]);
   };
 
-  // Filtered orgs for top search
-  const filteredOrgs = useMemo(() => {
-    if (!filterKeyword.trim()) return NOTICE_AVAILABLE_ORGS;
-    const q = filterKeyword.toLowerCase();
-    return NOTICE_AVAILABLE_ORGS.filter((org) => org.toLowerCase().includes(q));
-  }, [filterKeyword]);
+  const toggleOrgCollapse = (nodeId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setCollapsedOrgIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) next.delete(nodeId);
+      else next.add(nodeId);
+      return next;
+    });
+  };
 
-  // Filtered groups for top search
+  const filteredOrgTree = useMemo(
+    () => filterOrgTree(NOTICE_ORG_TREE, orgKeyword),
+    [orgKeyword]
+  );
+
   const filteredGroups = useMemo(() => {
-    if (!filterKeyword.trim()) return NOTICE_GROUPS;
-    const q = filterKeyword.toLowerCase();
+    if (!groupKeyword.trim()) return NOTICE_GROUPS;
+    const q = groupKeyword.toLowerCase();
     return NOTICE_GROUPS.filter(
       (grp) =>
         grp.name.toLowerCase().includes(q) ||
         grp.description.toLowerCase().includes(q) ||
         grp.tag.toLowerCase().includes(q)
     );
-  }, [filterKeyword]);
+  }, [groupKeyword]);
 
-  // Filtered list inside Selected Personnel module (Secondary search)
   const filteredSelectedList = useMemo(() => {
     if (!selectedKeyword.trim()) return selectedPersonnelList;
     const q = selectedKeyword.toLowerCase();
@@ -160,425 +272,261 @@ export const NoticeRecipientSelector: React.FC<NoticeRecipientSelectorProps> = (
     );
   }, [selectedPersonnelList, selectedKeyword]);
 
-  // Secondary operation: Remove single person
-  const handleRemoveSinglePerson = (personId: string) => {
-    const next = targetPersonnelIds.filter((id) => id !== personId);
-    updatePersonnelSelection(next);
-  };
+  const renderOrgTreeNode = (node: NoticeOrgTreeNode, depth: number): React.ReactNode => {
+    const children = node.children || [];
+    const hasChildren = children.length > 0;
+    const isCollapsed = collapsedOrgIds.has(node.id);
+    const directMembers = getPersonnelByOrg(node.name);
+    const isSelected = selectedOrgIds.has(node.id);
 
-  // Secondary Batch Operations
-  const handleToggleBatchItem = (id: string) => {
-    setBatchSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  const handleToggleSelectAllFiltered = () => {
-    const allFilteredIds = filteredSelectedList.map((p) => p.id);
-    const areAllSelected = allFilteredIds.length > 0 && allFilteredIds.every((id) => batchSelectedIds.has(id));
-
-    setBatchSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (areAllSelected) {
-        allFilteredIds.forEach((id) => next.delete(id));
-      } else {
-        allFilteredIds.forEach((id) => next.add(id));
-      }
-      return next;
-    });
-  };
-
-  const handleBatchRemove = () => {
-    if (batchSelectedIds.size === 0) return;
-    const next = targetPersonnelIds.filter((id) => !batchSelectedIds.has(id));
-    updatePersonnelSelection(next);
-    setBatchSelectedIds(new Set());
-  };
-
-  const isAllFilteredBatchSelected =
-    filteredSelectedList.length > 0 && filteredSelectedList.every((p) => batchSelectedIds.has(p.id));
-
-  return (
-    <div className="space-y-5">
-      {/* ========================================================================= */}
-      {/* MODULE 1: 机构与群组筛选列表 (只展示机构和群组列表，不展开显示具体人员)  */}
-      {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-3.5">
-        {/* Module 1 Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-          <div className="flex items-center space-x-2">
-            <Building2 className="w-4 h-4 text-[#1E5ABB]" />
-            <h3 className="text-xs font-bold text-slate-800">接收条件筛选（机构 / 群组）</h3>
+    return (
+      <div key={node.id}>
+        <div
+          onClick={() => handleToggleOrgNode(node)}
+          className={`flex items-center justify-between gap-1.5 py-1.5 pr-2 rounded-lg cursor-pointer select-none transition-all ${
+            isSelected ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+          }`}
+          style={{ paddingLeft: 4 + depth * 14 }}
+        >
+          <div className="flex items-center space-x-1 min-w-0 flex-1">
+            {hasChildren ? (
+              <button
+                type="button"
+                onClick={(e) => toggleOrgCollapse(node.id, e)}
+                className="w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-600 shrink-0 cursor-pointer"
+                title={isCollapsed ? '展开' : '收起'}
+              >
+                {isCollapsed ? (
+                  <ChevronRight className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+            ) : (
+              <span className="w-4 shrink-0" />
+            )}
+            <span className="shrink-0">
+              {isSelected ? (
+                <CheckSquare className="w-3.5 h-3.5 text-[#1E5ABB]" />
+              ) : (
+                <Square className="w-3.5 h-3.5 text-slate-300" />
+              )}
+            </span>
+            <span
+              className={`text-[11px] truncate ${
+                isSelected ? 'font-bold text-slate-900' : 'text-slate-700'
+              }`}
+            >
+              {node.name}
+            </span>
           </div>
-          <span className="text-[11px] text-slate-400 font-medium">
-            勾选即联动下方人员
+          <span
+            className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full shrink-0 ${
+              isSelected
+                ? 'bg-emerald-100 text-emerald-700 font-bold'
+                : 'bg-emerald-50 text-emerald-600'
+            }`}
+          >
+            {directMembers.length}人
           </span>
         </div>
+        {hasChildren && !isCollapsed && children.map((child) => renderOrgTreeNode(child, depth + 1))}
+      </div>
+    );
+  };
 
-        {/* Tab Switcher: 按机构选 vs 按群组选 */}
-        <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setFilterMode('org')}
-            className={`flex-1 py-1.5 rounded-lg flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
-              filterMode === 'org'
-                ? 'bg-white text-[#1E5ABB] shadow-2xs font-black'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Building2 className="w-3.5 h-3.5" />
-            <span>按机构筛选 ({NOTICE_AVAILABLE_ORGS.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterMode('group')}
-            className={`flex-1 py-1.5 rounded-lg flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
-              filterMode === 'group'
-                ? 'bg-white text-[#1E5ABB] shadow-2xs font-black'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>按群组筛选 ({NOTICE_GROUPS.length})</span>
-          </button>
-        </div>
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-5 gap-4 items-stretch">
+      {/* 左侧：组织节点 + 人员群组合并为一张卡片 */}
+      <div className="xl:col-span-2 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col min-h-0">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 min-h-0 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+          {/* 组织节点 */}
+          <div className="flex flex-col min-h-0 space-y-3 sm:pr-4">
+            <div className="flex items-center space-x-2 shrink-0">
+              <Building2 className="w-4 h-4 text-[#1E5ABB]" />
+              <h3 className="text-xs font-bold text-slate-800">组织节点</h3>
+            </div>
 
-        {/* Quick Shortcuts */}
-        <div className="flex items-center justify-between text-[11px] text-slate-500 px-0.5 pt-0.5">
-          <button
-            type="button"
-            onClick={handleSelectAll}
-            className="text-[#1E5ABB] hover:underline cursor-pointer font-bold"
-          >
-            全选所有条件
-          </button>
-          <button
-            type="button"
-            onClick={handleClearAll}
-            className="text-slate-400 hover:text-rose-600 cursor-pointer transition-colors"
-          >
-            清空已选条件
-          </button>
-        </div>
+            <div className="relative shrink-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={orgKeyword}
+                onChange={(e) => setOrgKeyword(e.target.value)}
+                placeholder="按组织节点名称搜索"
+                className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E5ABB]/20 focus:border-[#1E5ABB]"
+              />
+            </div>
 
-        {/* Clean Condition List (Pure Org / Group cards, NO nested personnel trees) */}
-        <div className="max-h-[260px] overflow-y-auto space-y-1.5 pr-1 border-t border-slate-100 pt-2">
-          {/* ================= MODE A: ORGANIZATIONS LIST ================= */}
-          {filterMode === 'org' && (
-            <>
-              {filteredOrgs.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400">无匹配的机构单位</div>
+            <div className="flex-1 min-h-[240px] max-h-[380px] overflow-y-auto pr-0.5">
+              {filteredOrgTree.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">无匹配的组织节点</div>
               ) : (
-                filteredOrgs.map((orgName) => {
-                  const members = getPersonnelByOrg(orgName);
-                  const memberIds = members.map((m) => m.id);
-                  const selectedCount = memberIds.filter((id) => selectedIdSet.has(id)).length;
-                  const isAllSelected = memberIds.length > 0 && selectedCount === memberIds.length;
-                  const isPartial = selectedCount > 0 && selectedCount < memberIds.length;
-
-                  return (
-                    <div
-                      key={orgName}
-                      onClick={() => handleToggleOrg(orgName)}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer select-none transition-all ${
-                        isAllSelected
-                          ? 'bg-blue-50/60 border-blue-200/90 shadow-2xs'
-                          : isPartial
-                          ? 'bg-blue-50/20 border-blue-200/50'
-                          : 'bg-slate-50/60 hover:bg-slate-50 border-slate-200/60'
-                      }`}
-                    >
-                      <div className="flex items-center space-x-2.5 flex-1 min-w-0">
-                        <button
-                          type="button"
-                          className="text-[#1E5ABB] cursor-pointer shrink-0 focus:outline-none"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleOrg(orgName);
-                          }}
-                        >
-                          {isAllSelected ? (
-                            <CheckSquare className="w-4 h-4 text-[#1E5ABB]" />
-                          ) : isPartial ? (
-                            <MinusSquare className="w-4 h-4 text-[#1E5ABB]" />
-                          ) : (
-                            <Square className="w-4 h-4 text-slate-300 hover:text-slate-400" />
-                          )}
-                        </button>
-                        <span
-                          className={`text-xs truncate ${
-                            isAllSelected
-                              ? 'font-bold text-slate-900'
-                              : isPartial
-                              ? 'font-semibold text-slate-800'
-                              : 'text-slate-700'
-                          }`}
-                        >
-                          {orgName}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center space-x-2 shrink-0 ml-2">
-                        <span
-                          className={`text-[11px] font-mono px-2 py-0.5 rounded-full ${
-                            isAllSelected
-                              ? 'bg-[#1E5ABB] text-white font-bold'
-                              : isPartial
-                              ? 'bg-blue-100 text-[#1E5ABB] font-bold'
-                              : 'bg-slate-200/70 text-slate-500'
-                          }`}
-                        >
-                          {selectedCount > 0 ? `${selectedCount}/${members.length}人` : `${members.length}人`}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })
+                filteredOrgTree.map((node) => renderOrgTreeNode(node, 0))
               )}
-            </>
-          )}
+            </div>
+          </div>
 
-          {/* ================= MODE B: GROUPS LIST ================= */}
-          {filterMode === 'group' && (
-            <>
+          {/* 人员群组 */}
+          <div className="flex flex-col min-h-0 space-y-3 pt-4 sm:pt-0 sm:pl-4">
+            <div className="flex items-center space-x-2 shrink-0">
+              <Tag className="w-4 h-4 text-rose-500" />
+              <h3 className="text-xs font-bold text-slate-800">人员群组</h3>
+            </div>
+
+            <div className="relative shrink-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={groupKeyword}
+                onChange={(e) => setGroupKeyword(e.target.value)}
+                placeholder="按群组名称搜索"
+                className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E5ABB]/20 focus:border-[#1E5ABB]"
+              />
+            </div>
+
+            <div className="flex-1 min-h-[240px] max-h-[380px] overflow-y-auto space-y-1.5 pr-0.5">
               {filteredGroups.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400">无匹配的工作专班/群组</div>
+                <div className="py-8 text-center text-xs text-slate-400">无匹配的群组</div>
               ) : (
                 filteredGroups.map((group) => {
                   const members = getPersonnelByGroup(group.name);
-                  const memberIds = members.map((m) => m.id);
-                  const selectedCount = memberIds.filter((id) => selectedIdSet.has(id)).length;
-                  const isAllSelected = memberIds.length > 0 && selectedCount === memberIds.length;
-                  const isPartial = selectedCount > 0 && selectedCount < memberIds.length;
+                  const isSelected = selectedGroupNames.has(group.name);
 
                   return (
                     <div
                       key={group.id}
                       onClick={() => handleToggleGroup(group.name)}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer select-none transition-all ${
-                        isAllSelected
-                          ? 'bg-indigo-50/60 border-indigo-200/90 shadow-2xs'
-                          : isPartial
-                          ? 'bg-indigo-50/20 border-indigo-200/50'
+                      className={`flex items-center justify-between gap-2 p-2 rounded-xl border cursor-pointer select-none transition-all ${
+                        isSelected
+                          ? 'bg-indigo-50/60 border-indigo-200/90'
                           : 'bg-slate-50/60 hover:bg-slate-50 border-slate-200/60'
                       }`}
                     >
-                      <div className="flex items-center space-x-2.5 flex-1 min-w-0">
-                        <button
-                          type="button"
-                          className="text-indigo-600 cursor-pointer shrink-0 focus:outline-none"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleGroup(group.name);
-                          }}
-                        >
-                          {isAllSelected ? (
-                            <CheckSquare className="w-4 h-4 text-indigo-600" />
-                          ) : isPartial ? (
-                            <MinusSquare className="w-4 h-4 text-indigo-600" />
+                      <div className="flex items-center space-x-2 min-w-0 flex-1">
+                        <span className="shrink-0">
+                          {isSelected ? (
+                            <CheckSquare className="w-3.5 h-3.5 text-indigo-600" />
                           ) : (
-                            <Square className="w-4 h-4 text-slate-300 hover:text-slate-400" />
+                            <Square className="w-3.5 h-3.5 text-slate-300" />
                           )}
-                        </button>
-                        <div className="truncate min-w-0">
-                          <div className="flex items-center space-x-1.5 truncate">
-                            <span
-                              className={`text-xs truncate ${
-                                isAllSelected
-                                  ? 'font-bold text-slate-900'
-                                  : isPartial
-                                  ? 'font-semibold text-slate-800'
-                                  : 'text-slate-700'
-                              }`}
-                            >
-                              {group.name}
-                            </span>
-                            <span className="text-[10px] bg-indigo-100 text-indigo-700 px-1.5 py-0.2 rounded font-medium shrink-0">
-                              {group.tag}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-slate-400 truncate mt-0.5">{group.description}</p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center space-x-2 shrink-0 ml-2">
+                        </span>
                         <span
-                          className={`text-[11px] font-mono px-2 py-0.5 rounded-full ${
-                            isAllSelected
-                              ? 'bg-indigo-600 text-white font-bold'
-                              : isPartial
-                              ? 'bg-indigo-100 text-indigo-700 font-bold'
-                              : 'bg-slate-200/70 text-slate-500'
+                          className={`text-[11px] truncate ${
+                            isSelected ? 'font-bold text-slate-900' : 'text-slate-700'
                           }`}
                         >
-                          {selectedCount > 0 ? `${selectedCount}/${members.length}人` : `${members.length}人`}
+                          {group.name}
                         </span>
                       </div>
+                      <span
+                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full shrink-0 ${
+                          isSelected
+                            ? 'bg-indigo-100 text-indigo-700 font-bold'
+                            : 'bg-purple-50 text-purple-600'
+                        }`}
+                      >
+                        {members.length}人
+                      </span>
                     </div>
                   );
                 })
               )}
-            </>
-          )}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* MODULE 2: 下方展示具体条件选中的人员情况 (含二次操作)                   */}
-      {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-3.5">
-        {/* Module 2 Header */}
-        <div className="flex items-center border-b border-slate-100 pb-2.5">
-          <div className="flex items-center space-x-2">
-            <UserCheck className="w-4 h-4 text-emerald-600" />
-            <h3 className="text-xs font-bold text-slate-800">
-              已选中具体人员情况（{targetPersonnelIds.length}人）
-            </h3>
+      {/* 右侧：已选人员明细 */}
+      <div className="xl:col-span-3 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col min-h-0 space-y-3">
+        <div className="flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center space-x-2 min-w-0">
+            <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            <h3 className="text-xs font-bold text-slate-800 whitespace-nowrap">已选人员明细</h3>
+            <span className="text-[11px] text-slate-500 whitespace-nowrap">
+              已选中：
+              <strong className="text-[#1E5ABB] font-bold">{effectivePersonnelIds.length}</strong> 人
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={handleClearAll}
+            className="text-[11px] text-slate-400 hover:text-rose-600 cursor-pointer transition-colors shrink-0"
+          >
+            清空
+          </button>
         </div>
 
-        {/* Secondary Batch Actions Bar */}
-        {targetPersonnelIds.length > 0 && (
-            <div className="flex items-center justify-between bg-slate-50/80 px-2.5 py-1.5 rounded-xl border border-slate-200/70 text-xs flex-wrap gap-1.5">
-              <div className="flex items-center space-x-2">
-                {/* Batch select checkbox */}
-                <button
-                  type="button"
-                  onClick={handleToggleSelectAllFiltered}
-                  className="flex items-center space-x-1 text-slate-700 hover:text-slate-900 cursor-pointer select-none text-[11px]"
-                >
-                  {isAllFilteredBatchSelected ? (
-                    <CheckSquare className="w-3.5 h-3.5 text-[#1E5ABB]" />
-                  ) : batchSelectedIds.size > 0 ? (
-                    <MinusSquare className="w-3.5 h-3.5 text-[#1E5ABB]" />
-                  ) : (
-                    <Square className="w-3.5 h-3.5 text-slate-400" />
-                  )}
-                  <span>勾选本表 ({batchSelectedIds.size}/{filteredSelectedList.length})</span>
-                </button>
+        <div className="relative shrink-0">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={selectedKeyword}
+            onChange={(e) => setSelectedKeyword(e.target.value)}
+            placeholder="搜索姓名、手机号"
+            className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1E5ABB]/20 focus:border-[#1E5ABB]"
+          />
+        </div>
 
-                {/* Batch remove button */}
-                {batchSelectedIds.size > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleBatchRemove}
-                    className="flex items-center space-x-1 text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-md font-bold text-[11px] cursor-pointer transition-colors"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    <span>移出已选 ({batchSelectedIds.size})</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Utility actions: Clear all */}
-              <div className="flex items-center space-x-2 ml-auto">
-                <button
-                  type="button"
-                  onClick={handleClearAll}
-                  className="text-rose-500 hover:text-rose-700 text-[11px] flex items-center space-x-1 cursor-pointer transition-colors"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  <span>清空全部</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-        {/* Selected Personnel Detailed Situation Display */}
-        <div className="max-h-[320px] overflow-y-auto space-y-2 pr-1">
-          {targetPersonnelIds.length === 0 ? (
-            <div className="py-10 text-center text-slate-400 space-y-2 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
-              <Users className="w-7 h-7 text-slate-300 mx-auto" />
+        <div className="flex-1 min-h-[280px] max-h-[420px] overflow-auto border border-slate-100 rounded-xl">
+          {effectivePersonnelIds.length === 0 ? (
+            <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center text-slate-400 space-y-2 px-4">
+              <Users className="w-7 h-7 text-slate-300" />
               <p className="text-xs font-medium text-slate-600">暂无选中的接收人员</p>
-              <p className="text-[11px] text-slate-400">
-                请在上方勾选相应机构或群组，系统将自动联动解析并在此展示具体的送达人员情况。
-              </p>
+              <p className="text-[11px] text-slate-400">请在左侧勾选组织节点或群组</p>
             </div>
           ) : filteredSelectedList.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">
-              未找到匹配的已选人员，可尝试更换搜索关键词
-            </div>
+            <div className="py-10 text-center text-xs text-slate-400">未找到匹配人员</div>
           ) : (
-            <div className="space-y-1.5">
-              {filteredSelectedList.map((person) => {
-                const isBatchChecked = batchSelectedIds.has(person.id);
-
-                return (
-                  <div
+            <table className="w-full text-left border-collapse min-w-[440px]">
+              <thead className="sticky top-0 bg-slate-50 z-10">
+                <tr className="text-[10px] text-slate-500 border-b border-slate-100">
+                  <th className="w-12 px-3 py-2.5 font-medium whitespace-nowrap">序号</th>
+                  <th className="px-2 py-2.5 font-medium">人员信息</th>
+                  <th className="px-2 py-2.5 font-medium">所属组织</th>
+                  <th className="px-2 py-2.5 font-medium">所属群组</th>
+                  <th className="w-10 px-2 py-2.5 font-medium" />
+                </tr>
+              </thead>
+              <tbody>
+                {filteredSelectedList.map((person, index) => (
+                  <tr
                     key={person.id}
-                    className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
-                      isBatchChecked
-                        ? 'bg-blue-50/60 border-blue-200'
-                        : 'bg-slate-50/70 hover:bg-white border-slate-200/70 hover:shadow-2xs'
-                    }`}
+                    className="border-b border-slate-50 text-[11px] transition-colors hover:bg-slate-50/80"
                   >
-                    <div className="flex items-center space-x-2.5 min-w-0 flex-1">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleBatchItem(person.id)}
-                        className="cursor-pointer text-slate-400 hover:text-[#1E5ABB] shrink-0"
-                      >
-                        {isBatchChecked ? (
-                          <CheckSquare className="w-3.5 h-3.5 text-[#1E5ABB]" />
-                        ) : (
-                          <Square className="w-3.5 h-3.5 text-slate-300" />
-                        )}
-                      </button>
-
-                      <div className="w-7 h-7 rounded-full bg-blue-100 text-[#1E5ABB] font-bold text-xs flex items-center justify-center shrink-0">
-                        {person.name.slice(0, 1)}
-                      </div>
-
-                      <div className="truncate min-w-0 flex-1">
-                        <div className="flex items-center space-x-1.5 truncate">
-                          <span className="font-bold text-xs text-slate-900 truncate">
-                            {person.name}
-                          </span>
-                          <span className="text-[10px] text-slate-500 bg-white px-1.5 py-0.2 rounded border border-slate-200 shrink-0">
-                            {person.role}
-                          </span>
+                    <td className="px-3 py-2.5 text-slate-400 font-mono whitespace-nowrap">{index + 1}</td>
+                    <td className="px-2 py-2.5">
+                      <div className="flex items-center space-x-2 min-w-0">
+                        <div className="w-6 h-6 rounded-full bg-blue-100 text-[#1E5ABB] font-bold text-[10px] flex items-center justify-center shrink-0">
+                          {person.name.slice(0, 1)}
                         </div>
-
-                        <div className="text-[10px] text-slate-500 truncate flex items-center space-x-1.5 mt-0.5">
-                          <span className="truncate text-slate-600 font-medium">{person.org}</span>
-                          <span className="text-slate-300">·</span>
-                          <span className="font-mono text-slate-400 shrink-0">{person.phone}</span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-800 truncate">{person.name}</div>
+                          <div className="text-[10px] text-slate-400 font-mono mt-0.5">{person.phone}</div>
                         </div>
                       </div>
-                    </div>
-
-                    <div className="flex items-center space-x-1 shrink-0 ml-2">
+                    </td>
+                    <td className="px-2 py-2.5 text-slate-600 truncate max-w-[120px]">{person.org}</td>
+                    <td className="px-2 py-2.5 text-slate-500 truncate max-w-[120px]">
+                      {person.groups.length > 0 ? person.groups.join(' / ') : '—'}
+                    </td>
+                    <td className="px-2 py-2.5">
                       <button
                         type="button"
                         onClick={() => handleRemoveSinglePerson(person.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                        title="从已选名单移除此人"
+                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
+                        title="从明细中排除此人（左侧条件仍保留）"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
 
-        {/* Selected List Summary Footer */}
-        {targetPersonnelIds.length > 0 && (
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>
-              已选定责任人共 <strong className="text-[#1E5ABB] font-bold">{targetPersonnelIds.length}</strong> 名
-            </span>
-            <span className="text-slate-400">将按人员所属单位与专班下发通知</span>
-          </div>
-        )}
       </div>
     </div>
   );

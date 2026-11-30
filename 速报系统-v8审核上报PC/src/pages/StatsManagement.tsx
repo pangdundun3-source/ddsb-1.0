@@ -240,17 +240,15 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
   auditRecords = [],
   currentOrgName,
 }) => {
-  /** 标题仍为「台中市网信办」；树内仅保留当前用户所属「西坝区环保局」及其子节点 */
+  /** 树内仅保留当前用户所属节点及其下级（不展示台中市网信办虚拟根） */
   const homeOrg = useMemo(() => {
     return (
       INITIAL_ORG_NODES.find((node) => node.id === HOME_ORG_ID) ||
-      INITIAL_ORG_NODES.find((node) => node.name === '西坝区环保局') ||
       INITIAL_ORG_NODES.find((node) => node.name === currentOrgName) ||
+      INITIAL_ORG_NODES.find((node) => node.name === '西坝区环保局') ||
       INITIAL_ORG_NODES[0]
     );
   }, [currentOrgName]);
-
-  const headerOrgName = '台中市网信办';
 
   const scopedOrgNodes = useMemo(() => {
     const scopeIds = new Set(getOrgSubtreeIds(INITIAL_ORG_NODES, homeOrg.id));
@@ -443,7 +441,7 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
     { name: '累计采纳量', value: stats.adopted, color: '#08B889' },
     { name: '审核中', value: stats.auditing, color: '#3B82F6' },
     { name: '待审核', value: stats.pending, color: '#94A3B8' },
-    { name: '被驳回', value: stats.rejected, color: '#F04453' },
+    { name: '驳回整改量', value: stats.rejected, color: '#F04453' },
   ];
 
   const auditDist = [
@@ -579,7 +577,7 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-xs transition hover:text-slate-800"
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 shadow-2xs transition hover:text-slate-800"
               title="重置筛选"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -594,7 +592,6 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
         value={draft.orgNodeId}
         onChange={(orgId) => setDraft((prev) => ({ ...prev, orgNodeId: orgId }))}
         orgNodes={scopedOrgNodes}
-        rootOrgName={headerOrgName}
         className="xl:self-stretch"
       />
       <div className="min-w-0 flex-1 space-y-4">
@@ -803,7 +800,7 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
           iconColor="#1D58C9"
           data={submitDist}
           total={stats.totalSubmit}
-          centerLabel="累计上报"
+          centerLabel="累计报送量"
           footer={[
             { label: '整体采纳率', value: `${stats.overallAdoptRate}%`, color: '#08B889' },
             { label: '首审直通率', value: `${stats.firstPassRate}%`, color: '#1D58C9' },

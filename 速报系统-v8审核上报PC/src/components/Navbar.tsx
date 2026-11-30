@@ -7,14 +7,12 @@ interface NavbarProps {
   activePage: PageId;
   reportDetailSourcePage?: PageId;
   onNavigate: (page: PageId, extra?: string) => void;
-  unreadCount?: number;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activePage,
   reportDetailSourcePage = 'report-summary',
-  onNavigate,
-  unreadCount = 0
+  onNavigate
 }) => {
   const group = getSideNavGroup(activePage, reportDetailSourcePage);
 
@@ -28,7 +26,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       icon: BarChart2,
       active: activePage === 'stats-management',
     },
-    { page: 'messages', label: '消息中心', icon: Bell, active: activePage === 'messages', badge: unreadCount },
+    { page: 'messages', label: '消息中心', icon: Bell, active: activePage === 'messages' },
     {
       page: 'external-contacts',
       label: '组织管理',

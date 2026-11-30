@@ -138,6 +138,9 @@ export type NotificationResultKind = 'mid_pass' | 'rejected' | 'adopted' | 'tran
 /** 待办通知细分：普通待办 / 超时催办（超规定时限未处理后再发） */
 export type NotificationTodoKind = 'normal' | 'timeout';
 
+/** 平台公告紧急程度（与 PC 消息中心一致） */
+export type AnnouncementUrgency = '普通' | '重要' | '紧急' | '特急';
+
 export interface AppNotification {
   id: string;
   type: NotificationType;
@@ -148,7 +151,8 @@ export interface AppNotification {
   readAt?: string;
   relatedReportId?: string;
   publisher?: string;
-  priority?: 'normal' | 'urgent' | 'important';
+  /** 仅平台公告：紧急程度 */
+  urgency?: AnnouncementUrgency;
   /** 仅结果通知：中间通过 / 驳回 / 终审采纳 / 转办 */
   resultKind?: NotificationResultKind;
   /** 仅待办通知：普通待办 / 超时提醒 */

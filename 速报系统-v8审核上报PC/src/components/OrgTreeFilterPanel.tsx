@@ -10,33 +10,24 @@ export interface OrgTreeFilterPanelProps {
   value: string | null;
   onChange: (orgId: string | null) => void;
   orgNodes?: OrgNode[];
-  /** 面板展示的机构根名称 */
+  /** @deprecated 审核上报PC 仅展示所属节点及下级，不再渲染虚拟根 */
   rootOrgName?: string;
   className?: string;
 }
 
 /**
- * 统计管理左侧机构树：标题为机构名称，默认展开，支持展开/收起。
+ * 统计管理左侧机构树：仅展示传入范围内的组织（一般为当前用户所属节点及下级），
+ * 不展示「台中市网信办」虚拟根。value=null 表示选中范围顶层节点（所属节点总数据）。
  */
 export const OrgTreeFilterPanel: React.FC<OrgTreeFilterPanelProps> = ({
   value,
   onChange,
   orgNodes = INITIAL_ORG_NODES,
-  rootOrgName = '台中市网信办',
   className = '',
 }) => {
-  /**
-   * 标题已显示当前所属机构名时，树体不再重复该根行，直接展示其子节点；
-   * 若无子节点则仍展示自身，保证「所在节点」可见。
-   */
-  const treeRoots = useMemo(() => {
-    const roots = getOrgChildrenOf(orgNodes, null);
-    if (roots.length === 1 && roots[0].name === rootOrgName) {
-      const children = getOrgChildrenOf(orgNodes, roots[0].id);
-      return children.length > 0 ? children : roots;
-    }
-    return roots;
-  }, [orgNodes, rootOrgName]);
+  const treeRoots = useMemo(() => getOrgChildrenOf(orgNodes, null), [orgNodes]);
+  /** null = 所属节点总数据，高亮顶层节点 */
+  const isScopeRootSelected = value == null;
 
   const expandableIds = useMemo(() => {
     const ids: string[] = [];
@@ -63,7 +54,8 @@ export const OrgTreeFilterPanel: React.FC<OrgTreeFilterPanelProps> = ({
     const children = getOrgChildrenOf(orgNodes, node.id);
     const hasChildren = children.length > 0;
     const isCollapsed = collapsedIds.includes(node.id);
-    const isSelected = value === node.id;
+    const isTopLevel = depth === 0;
+    const isSelected = isTopLevel ? isScopeRootSelected || value === node.id : value === node.id;
 
     return (
       <div key={node.id}>
@@ -72,7 +64,13 @@ export const OrgTreeFilterPanel: React.FC<OrgTreeFilterPanelProps> = ({
             isSelected ? 'bg-blue-50 text-[#1E5ABB] font-semibold' : 'text-slate-700 hover:bg-slate-50'
           }`}
           style={{ paddingLeft: 4 + depth * 14 }}
-          onClick={() => onChange(node.id)}
+          onClick={() => {
+            if (isTopLevel) {
+              onChange(null);
+              return;
+            }
+            onChange(isSelected ? null : node.id);
+          }}
         >
           {hasChildren ? (
             <button
@@ -89,7 +87,7 @@ export const OrgTreeFilterPanel: React.FC<OrgTreeFilterPanelProps> = ({
           ) : (
             <span className="w-5 shrink-0" />
           )}
-          {depth === 0 ? (
+          {isTopLevel ? (
             <Building2 className="w-3.5 h-3.5 shrink-0 text-[#1E5ABB]" />
           ) : (
             <Layers className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#1E5ABB]' : 'text-slate-400'}`} />
@@ -106,9 +104,7 @@ export const OrgTreeFilterPanel: React.FC<OrgTreeFilterPanelProps> = ({
       className={`w-[260px] shrink-0 rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col min-h-[420px] max-h-[calc(100vh-220px)] sticky top-4 ${className}`}
     >
       <div className="px-3 pt-3 pb-2 flex items-center justify-between gap-2 border-b border-slate-100">
-        <span className="text-xs font-bold text-slate-800 truncate" title={rootOrgName}>
-          {rootOrgName}
-        </span>
+        <span className="text-xs font-bold text-slate-800 truncate">组织节点</span>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
@@ -134,7 +130,7 @@ export const OrgTreeFilterPanel: React.FC<OrgTreeFilterPanelProps> = ({
       </div>
 
       <div className="px-3 py-2 border-t border-slate-100 text-[10px] text-slate-400">
-        点选节点后点击「查询」生效；含下级
+        仅本节点及下级；点选后点「查询」生效
       </div>
     </aside>
   );
