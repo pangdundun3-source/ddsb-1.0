@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   PageId,
   NoticeItem,
@@ -18,6 +18,7 @@ import { AttachmentPreviewModal } from '../components/AttachmentPreviewModal';
 import { DateRangeField } from '../components/DateRangeField';
 import { NoticeRecipientSelector } from '../components/NoticeRecipientSelector';
 import { NoticeReadStatusTracker } from '../components/NoticeReadStatusTracker';
+import { PaginationBar } from '../components/PaginationBar';
 import {
   NOTICE_AVAILABLE_ORGS,
   getDefaultPersonnelForOrgs
@@ -97,6 +98,8 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [publishStartDate, setPublishStartDate] = useState('');
   const [publishEndDate, setPublishEndDate] = useState('');
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Attachment preview & deletion modal
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
@@ -171,6 +174,16 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
 
   /** 发布后可撤回时限（小时） */
   const RECALL_WINDOW_HOURS = 24;
+
+  /** 拆分发布人姓名与角色（支持「姓名 (角色)」；无角色时默认管理员） */
+  const resolvePublisherDisplay = (publisher: string) => {
+    const raw = (publisher || '').trim();
+    const matched = raw.match(/^(.*?)(?:\s*[（(]([^）)]+)[）)])\s*$/);
+    if (matched) {
+      return { name: matched[1].trim() || raw, role: matched[2].trim() };
+    }
+    return { name: raw || '—', role: '管理员' };
+  };
 
   /** 是否为我发布的公告（撤回仅针对此类数据） */
   const isMyNotice = (item: NoticeItem) =>
@@ -251,6 +264,21 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
     searchKeyword,
     currentUser,
     currentOrg
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredNotices.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pagedNotices = filteredNotices.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    activeTab,
+    selectedPriority,
+    selectedStatus,
+    publishStartDate,
+    publishEndDate,
+    searchKeyword
   ]);
 
   // Navigation handlers
@@ -1715,7 +1743,7 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
-                {filteredNotices.map((notice, idx) => {
+                {pagedNotices.map((notice, idx) => {
                   return (
                     <tr
                       key={notice.id}
@@ -1723,7 +1751,7 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                       className="hover:bg-blue-50/50 transition-colors cursor-pointer group"
                     >
                       <td className="py-4 px-4 text-center text-slate-400 font-mono">
-                        {idx + 1}
+                        {(safePage - 1) * pageSize + idx + 1}
                       </td>
                       <td className="py-4 px-4">
                         <div className="flex items-center space-x-2 flex-wrap gap-y-1">
@@ -1749,7 +1777,17 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap">
                         <div className="flex flex-col gap-0.5">
-                          <span className="font-semibold text-slate-800">{notice.publisher}</span>
+                          {(() => {
+                            const { name, role } = resolvePublisherDisplay(notice.publisher);
+                            return (
+                              <span className="inline-flex items-center gap-1.5 min-w-0">
+                                <span className="font-semibold text-slate-800">{name}</span>
+                                <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                                  （{role}）
+                                </span>
+                              </span>
+                            );
+                          })()}
                           <span className="text-[11px] text-slate-400 font-mono">{notice.publishTime}</span>
                         </div>
                       </td>
@@ -1805,25 +1843,17 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
           </div>
 
           {/* Table Summary Footer */}
-          <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-            <div>
-              共检索到 <span className="font-bold text-slate-800">{filteredNotices.length}</span> 篇公文公告记录
-              {filteredNotices.length < notices.length && (
-                <span className="text-slate-400 ml-1">（总计 {notices.length} 篇）</span>
-              )}
-            </div>
-            <div className="flex items-center space-x-2">
-              <span className="text-[11px] text-slate-400">第 1 / 1 页</span>
-              <button disabled className="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-slate-300 cursor-not-allowed">
-                上一页
-              </button>
-              <button className="px-2.5 py-1 bg-[#1E5ABB] text-white font-bold rounded-md shadow-2xs">
-                1
-              </button>
-              <button disabled className="px-2.5 py-1 bg-white border border-slate-200 rounded-md text-slate-300 cursor-not-allowed">
-                下一页
-              </button>
-            </div>
+          <div className="border-t border-slate-200 bg-slate-50/80">
+            <PaginationBar
+              total={filteredNotices.length}
+              page={safePage}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
+            />
           </div>
         </div>
       )}
