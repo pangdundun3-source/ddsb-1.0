@@ -161,7 +161,7 @@ export interface AppNotification {
 
 export type UserRole = '上报员' | '审核员';
 
-/** H5 门户身份：外部组织（全功能）/ V8 机构（仅审核+我的） */
+/** H5 履职身份：external=网格员等外部全功能；v8_org=机构审核员（仅审核+我的） */
 export type PortalUserKind = 'external' | 'v8_org';
 
 export interface UserProfile {

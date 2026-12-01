@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { UserProfile, UserRole, SpeedReport, PortalUserKind } from '../types';
 import { DetailBottomSheet } from './DetailBottomSheet';
-import { confirmDialog } from './ConfirmDialog';
 import {
   User,
   QrCode,
@@ -23,6 +22,7 @@ import {
   Smartphone,
   Phone,
   ChevronDown,
+  Check,
   X,
   Save,
 } from 'lucide-react';
@@ -45,7 +45,7 @@ interface ProfileViewProps {
   /** V8 机构用户：不展示报送统计；卡片去组织节点、角色固定「机构审核员」且不折叠 */
   hideReportStats?: boolean;
   isV8OrgUser?: boolean;
-  /** 切换用户视角：外部组织（全功能）/ V8 机构（仅审核+我的） */
+  /** 切换履职身份：外部（全功能）/ 内部（仅审核+我的） */
   onChangePortalUserKind?: (kind: PortalUserKind) => void;
 }
 
@@ -109,7 +109,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [internalShowActivationDetail, setInternalShowActivationDetail] = useState<boolean>(false);
   const [isActivationModalOpen, setIsActivationModalOpen] = useState<boolean>(false);
   const [showOrgSwitcher, setShowOrgSwitcher] = useState(false);
-  const [showRoleExpand, setShowRoleExpand] = useState(false);
+  const [showIdentitySwitcher, setShowIdentitySwitcher] = useState(false);
+  const [draftPortalKind, setDraftPortalKind] = useState<PortalUserKind>('external');
+  const [draftOrg, setDraftOrg] = useState('');
 
   const orgOptions = Array.from(
     new Set([user.department, ...(user.associatedDepts || [])].filter(Boolean))
@@ -121,42 +123,57 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   /** 展示用身份标签 */
   const roleTags = isV8OrgUser ? ['机构审核员'] : ['网格员', '审核员'];
 
-  const handleSelectOrg = (org: string) => {
-    if (!onChangeDepartment || org === user.department) {
+  const openOrgSwitcher = () => {
+    setDraftOrg(user.department);
+    setShowOrgSwitcher(true);
+  };
+
+  const handleConfirmOrg = () => {
+    if (!onChangeDepartment || !draftOrg || draftOrg === user.department) {
       setShowOrgSwitcher(false);
       return;
     }
-    onChangeDepartment(org);
+    onChangeDepartment(draftOrg);
     setShowOrgSwitcher(false);
-    onToast(`已切换至「${org}」`);
+    onToast(`已切换至「${draftOrg}」`);
   };
 
-  const portalKindOptions: { kind: PortalUserKind; label: string }[] = [
-    { kind: 'external', label: '外部组织' },
-    { kind: 'v8_org', label: '内部机构' },
+  /** 履职身份：角色名 + 内外类型 + 能力说明 */
+  const identityOptions: {
+    kind: PortalUserKind;
+    title: string;
+    scopeTag: '外部' | '内部';
+    summary: string;
+  }[] = [
+    {
+      kind: 'external',
+      title: '网格员',
+      scopeTag: '外部',
+      summary: '可报送、审核，并查看「我的」',
+    },
+    {
+      kind: 'v8_org',
+      title: '机构审核员',
+      scopeTag: '内部',
+      summary: '仅可审核，并查看「我的」',
+    },
   ];
   const currentPortalKind: PortalUserKind = isV8OrgUser ? 'v8_org' : 'external';
+  const currentIdentity =
+    identityOptions.find((item) => item.kind === currentPortalKind) || identityOptions[0];
 
-  const handleSelectPortalKind = async (kind: PortalUserKind) => {
-    if (!onChangePortalUserKind || kind === currentPortalKind) return;
-    const targetLabel = kind === 'v8_org' ? '内部机构' : '外部组织';
-    const hint =
-      kind === 'v8_org'
-        ? '切换后仅可使用「审核」与「我的」，报送等入口将不可用。'
-        : '切换后将恢复外部组织全功能（含报送等入口）。';
-    const ok = await confirmDialog(
-      <>
-        <p className="mb-1">确定切换为「{targetLabel}」吗？</p>
-        <p className="text-[13px] text-[#8c8c8c] leading-relaxed">{hint}</p>
-      </>,
-      {
-        title: '切换确认',
-        okText: '确认切换',
-        cancelText: '取消',
-      }
-    );
-    if (!ok) return;
-    onChangePortalUserKind(kind);
+  const openIdentitySwitcher = () => {
+    setDraftPortalKind(currentPortalKind);
+    setShowIdentitySwitcher(true);
+  };
+
+  const handleConfirmPortalKind = () => {
+    if (!onChangePortalUserKind || draftPortalKind === currentPortalKind) {
+      setShowIdentitySwitcher(false);
+      return;
+    }
+    setShowIdentitySwitcher(false);
+    onChangePortalUserKind(draftPortalKind);
   };
 
   const [activationData, setActivationData] = useState({
@@ -584,57 +601,166 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     showOrgSwitcher && phoneScreenEl
       ? createPortal(
           <div
-            className="absolute inset-0 z-[80] bg-black/45 flex items-end justify-center"
+            className="absolute inset-0 z-[80] bg-black/45 flex items-center justify-center p-5"
             onClick={() => setShowOrgSwitcher(false)}
           >
             <div
-              className="w-full rounded-t-2xl bg-white shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
+              className="w-full max-w-[320px] rounded-xl bg-white shadow-2xl overflow-hidden animate-in zoom-in-95 fade-in duration-150"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-4 pt-3 pb-2 text-center border-b border-slate-100">
-                <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-slate-200" />
-                <div className="text-[13px] font-bold text-slate-800">切换报送机构</div>
+              <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
+                <div className="text-[15px] font-bold text-slate-900">切换机构</div>
+                <button
+                  type="button"
+                  onClick={() => setShowOrgSwitcher(false)}
+                  className="p-1 rounded-md text-slate-400 active:bg-slate-100"
+                  aria-label="关闭"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <div className="max-h-[260px] overflow-y-auto">
+              <div className="px-4 pb-3 space-y-2.5 max-h-[280px] overflow-y-auto">
                 {orgOptions.map((org) => {
-                  const active = org === user.department;
+                  const active = org === draftOrg;
                   return (
                     <button
                       key={org}
                       type="button"
-                      onClick={() => handleSelectOrg(org)}
-                      className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left border-b border-slate-100 active:bg-slate-50 ${
-                        active ? 'bg-blue-50/70' : 'bg-white'
+                      onClick={() => setDraftOrg(org)}
+                      className={`relative w-full text-left rounded-lg border px-3.5 py-3.5 transition-colors overflow-hidden ${
+                        active
+                          ? 'border-blue-600 text-slate-900'
+                          : 'border-slate-200 text-slate-400 active:bg-slate-50'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div
-                          className={`text-[14px] font-semibold truncate ${
-                            active ? 'text-blue-700' : 'text-slate-800'
-                          }`}
-                        >
-                          {org}
-                        </div>
-                        {active && <div className="text-[10px] text-blue-500 mt-0.5">当前使用</div>}
-                      </div>
-                      {active ? (
-                        <span className="shrink-0 text-[10px] font-bold text-blue-600 px-1.5 py-0.5 rounded-full bg-blue-100">
-                          当前
+                      <span className={`text-[14px] font-semibold ${active ? 'text-slate-800' : 'text-slate-400'}`}>
+                        {org}
+                      </span>
+                      {active && (
+                        <span className="pointer-events-none absolute right-0 bottom-0 flex h-[22px] w-[22px] items-end justify-end overflow-hidden">
+                          <span
+                            className="absolute inset-0 bg-blue-600"
+                            style={{ clipPath: 'polygon(100% 0, 0% 100%, 100% 100%)' }}
+                          />
+                          <Check className="relative z-10 mb-0.5 mr-0.5 w-2.5 h-2.5 text-white" strokeWidth={3} />
                         </span>
-                      ) : (
-                        <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
                       )}
                     </button>
                   );
                 })}
               </div>
-              <button
-                type="button"
-                onClick={() => setShowOrgSwitcher(false)}
-                className="w-full px-4 py-3.5 text-[15px] font-semibold text-slate-600 border-t border-slate-100 active:bg-slate-50"
-              >
-                取消
-              </button>
+              <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowOrgSwitcher(false)}
+                  className="px-4 py-1.5 rounded-md bg-slate-100 text-[13px] font-semibold text-slate-600 active:bg-slate-200"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmOrg}
+                  className="px-4 py-1.5 rounded-md bg-blue-600 text-[13px] font-semibold text-white active:bg-blue-700"
+                >
+                  确定
+                </button>
+              </div>
+            </div>
+          </div>,
+          phoneScreenEl
+        )
+      : null;
+
+  const identitySwitcherSheet =
+    showIdentitySwitcher && phoneScreenEl
+      ? createPortal(
+          <div
+            className="absolute inset-0 z-[80] bg-black/45 flex items-end justify-center"
+            onClick={() => setShowIdentitySwitcher(false)}
+          >
+            <div
+              className="w-full rounded-t-2xl bg-white shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 pt-3 pb-3 text-center border-b border-blue-100 bg-gradient-to-b from-blue-50 to-white">
+                <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-blue-200" />
+                <div className="inline-flex items-center gap-1.5 text-[13px] font-bold text-blue-800">
+                  <User className="w-4 h-4 text-blue-600" />
+                  切换身份
+                </div>
+              </div>
+              <div className="p-3 space-y-2">
+                {identityOptions.map((item) => {
+                  const active = item.kind === draftPortalKind;
+                  return (
+                    <button
+                      key={item.kind}
+                      type="button"
+                      onClick={() => setDraftPortalKind(item.kind)}
+                      className={`w-full text-left rounded-2xl border px-3.5 py-3.5 transition-colors active:scale-[0.99] ${
+                        active
+                          ? 'border-blue-400 bg-blue-50 shadow-sm ring-1 ring-blue-200'
+                          : 'border-slate-200 bg-white active:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border ${
+                            active
+                              ? 'bg-blue-600 border-blue-600 text-white'
+                              : 'bg-slate-50 border-slate-200 text-slate-400'
+                          }`}
+                        >
+                          <User className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`text-[15px] font-extrabold truncate ${
+                                active ? 'text-blue-700' : 'text-slate-800'
+                              }`}
+                            >
+                              {item.title}
+                            </span>
+                            <span
+                              className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                item.scopeTag === '内部'
+                                  ? 'bg-indigo-100 text-indigo-700'
+                                  : 'bg-emerald-100 text-emerald-700'
+                              }`}
+                            >
+                              {item.scopeTag}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                            active ? 'border-blue-600 bg-blue-600' : 'border-slate-300 bg-white'
+                          }`}
+                        >
+                          {active && <Check className="w-3 h-3 text-white" />}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-2 gap-2 px-3 pb-3 pt-1 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowIdentitySwitcher(false)}
+                  className="py-2.5 rounded-xl bg-slate-100 text-[14px] font-semibold text-slate-600 active:bg-slate-200"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmPortalKind}
+                  className="py-2.5 rounded-xl bg-blue-600 text-[14px] font-semibold text-white active:bg-blue-700"
+                >
+                  确认
+                </button>
+              </div>
             </div>
           </div>,
           phoneScreenEl
@@ -651,6 +777,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <DetailBottomSheet open onClose={() => setShowUserDetail(false)} zIndexClassName="z-[70]">
         <div className="relative flex-1 min-h-0 p-3.5 space-y-3 overflow-y-auto bg-slate-50">
         {orgSwitcherSheet}
+        {identitySwitcherSheet}
 
         {/* User Badge Profile Header Card */}
         <div className="overflow-hidden rounded-3xl border border-blue-100 bg-white shadow-sm">
@@ -676,7 +803,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         {canSwitchOrg && (
                           <button
                             type="button"
-                            onClick={() => setShowOrgSwitcher(true)}
+                            onClick={openOrgSwitcher}
                             className="shrink-0 rounded-lg bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white border border-white/25 hover:bg-white/25"
                           >
                             切换
@@ -1014,8 +1141,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   return (
     <div className="relative flex-1 p-3 space-y-3 overflow-y-auto">
       {orgSwitcherSheet}
+      {identitySwitcherSheet}
 
-      {/* 个人信息卡片（参考布局，沿用蓝系主题） */}
+      {/* 个人信息 + 当前身份（合并为一张卡片） */}
       <div className="rounded-2xl bg-gradient-to-br from-blue-600 via-sky-600 to-cyan-500 p-4 text-white shadow-md shadow-blue-500/20">
         <div className="flex items-start gap-3">
           <button
@@ -1034,37 +1162,49 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             )}
           </button>
           <div className="min-w-0 flex-1 pt-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setShowUserDetail(true);
-                onToast('进入个人基础信息详情');
-              }}
-              className="text-left min-w-0 w-full"
-            >
-              <h2 className="text-[17px] font-extrabold text-white tracking-wide truncate">
-                {user.name}
-              </h2>
-            </button>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {roleTags.map((tag) => (
-                <span
-                  key={tag}
-                  className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-semibold border border-white/25"
-                >
-                  {tag}
-                </span>
-              ))}
-              {!isV8OrgUser && roleTags.length > 1 && (
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
                 <button
                   type="button"
-                  onClick={() => setShowRoleExpand((v) => !v)}
-                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-white/15 text-white/95 text-[10px] font-semibold border border-white/20"
+                  onClick={() => {
+                    setShowUserDetail(true);
+                    onToast('进入个人基础信息详情');
+                  }}
+                  className="text-left min-w-0"
                 >
-                  共 {roleTags.length} 项
-                  <ChevronDown
-                    className={`w-3 h-3 transition-transform ${showRoleExpand ? 'rotate-180' : ''}`}
-                  />
+                  <h2 className="text-[17px] font-extrabold text-white tracking-wide truncate">
+                    {user.name}
+                  </h2>
+                </button>
+                {onChangePortalUserKind ? (
+                  <div className="mt-1.5 text-[13px] font-extrabold text-white">
+                    {currentIdentity.title}
+                  </div>
+                ) : (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {roleTags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-semibold border border-white/25"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {onChangePortalUserKind && (
+                <button
+                  type="button"
+                  onClick={openIdentitySwitcher}
+                  className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/95 pl-2 pr-1.5 py-1.5 shadow-sm border border-white/60 active:scale-[0.98] transition-transform"
+                  title="切换身份"
+                >
+                  <User className="w-3.5 h-3.5 text-blue-600" />
+                  <span className="text-[11px] font-bold text-slate-800">
+                    {currentIdentity.scopeTag}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
                 </button>
               )}
             </div>
@@ -1097,61 +1237,30 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
 
-      {/* 所属机构卡片（含内外部视角切换） */}
-      <div className="space-y-2">
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-          {onChangePortalUserKind && (
-            <div className="px-3 pt-3 pb-2.5 border-b border-slate-100 bg-slate-50/70">
-              <div
-                className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100/90 border border-slate-200/80"
-                role="tablist"
-                aria-label="切换用户视角"
-              >
-                {portalKindOptions.map((item) => {
-                  const active = item.kind === currentPortalKind;
-                  return (
-                    <button
-                      key={item.kind}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => handleSelectPortalKind(item.kind)}
-                      className={`rounded-lg px-2 py-2 text-[13px] font-bold tracking-wide transition-colors ${
-                        active
-                          ? 'bg-white text-blue-700 shadow-sm'
-                          : 'text-slate-500 active:bg-white/60'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-          <div className="px-3.5 py-3 flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-blue-50 flex items-center justify-center shrink-0 border border-blue-100">
-              <Building2 className="w-5 h-5 text-blue-600" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-bold text-slate-800 truncate">{user.department}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-                {isV8OrgUser ? '内部机构视角' : '当前所属机构'}
-              </div>
-            </div>
-            {!isV8OrgUser && canSwitchOrg ? (
-              <button
-                type="button"
-                onClick={() => setShowOrgSwitcher(true)}
-                className="shrink-0 inline-flex items-center gap-0.5 text-[13px] font-semibold text-blue-600 active:opacity-70"
-              >
-                切换
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            ) : !isV8OrgUser ? (
-              <span className="shrink-0 text-[11px] text-slate-400">单机构</span>
-            ) : null}
+      {/* 所属机构（列表式切换，与身份卡片区分） */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+        <div className="px-3.5 py-3 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center shrink-0 border border-slate-200">
+            <Building2 className="w-5 h-5 text-slate-600" />
           </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-semibold text-slate-400">所属机构</div>
+            <div className="text-[14px] font-bold text-slate-800 truncate mt-0.5">
+              {user.department}
+            </div>
+          </div>
+          {!isV8OrgUser && canSwitchOrg ? (
+            <button
+              type="button"
+              onClick={openOrgSwitcher}
+              className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[12px] font-semibold text-slate-700 active:bg-slate-100"
+            >
+              <Building2 className="w-3.5 h-3.5 text-slate-500" />
+              切换机构
+            </button>
+          ) : !isV8OrgUser ? (
+            <span className="shrink-0 text-[11px] text-slate-400">单机构</span>
+          ) : null}
         </div>
       </div>
 

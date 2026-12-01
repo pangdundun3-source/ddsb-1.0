@@ -38,7 +38,7 @@ import { alertDialog, ConfirmDialogHost } from './components/ConfirmDialog';
 export default function App() {
   // Application State with LocalStorage Persistence
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
-  /** 外部组织=全功能；V8 机构=仅审核+我的 */
+  /** external=网格员等外部全功能；v8_org=机构审核员（仅审核+我的） */
   const [portalUserKind, setPortalUserKind] = useState<PortalUserKind>('external');
   const isV8OrgUser = portalUserKind === 'v8_org';
 
@@ -975,9 +975,9 @@ export default function App() {
                     if (currentTab !== 'audit' && currentTab !== 'profile') {
                       setCurrentTab('profile');
                     }
-                    showToast('已切换为内部机构（仅审核 / 我的）');
+                    showToast('已切换为机构审核员（内部）');
                   } else {
-                    showToast('已切换为外部组织（全功能）');
+                    showToast('已切换为网格员（外部）');
                   }
                 }}
               />
