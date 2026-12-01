@@ -52,6 +52,8 @@ export interface NotificationItem {
   /** 仅平台公告：紧急程度 */
   urgency?: AnnouncementUrgency;
   announcementContent?: string;
+  /** 仅平台公告：公文附件 */
+  attachments?: Attachment[];
 }
 
 export interface OrgAccount {

@@ -771,6 +771,22 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     time: '2026-11-10 09:20',
     isRead: false,
     publisher: '市委网信办',
+    attachments: [
+      {
+        id: 'h5-na-001-1',
+        name: '即报即审与首发定标实施细则.pdf',
+        size: '1.2 MB',
+        type: 'pdf',
+      },
+      {
+        id: 'h5-na-001-2',
+        name: '首发定标操作示意图.png',
+        size: '860 KB',
+        type: 'image',
+        thumbnailUrl:
+          'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=400&auto=format&fit=crop',
+      },
+    ],
   },
   {
     id: 'notif_todo_001',
@@ -858,6 +874,14 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     time: '2026-11-08 10:00',
     isRead: false,
     publisher: '市委网信办',
+    attachments: [
+      {
+        id: 'h5-na-004-1',
+        name: '重点时段值班值守安排表.pdf',
+        size: '420 KB',
+        type: 'pdf',
+      },
+    ],
   },
   // —— 已读 ——
   {
@@ -882,6 +906,14 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     isRead: true,
     readAt: '2026-11-06 09:15',
     publisher: '大数据中心',
+    attachments: [
+      {
+        id: 'h5-na-002-1',
+        name: '网格员专属激活操作指引.pdf',
+        size: '980 KB',
+        type: 'pdf',
+      },
+    ],
   },
   {
     id: 'notif_todo_003',
@@ -916,6 +948,22 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     isRead: true,
     readAt: '2026-07-18 09:30',
     publisher: '市委网信办',
+    attachments: [
+      {
+        id: 'h5-na-003-1',
+        name: '汛期值班值守安排通知.pdf',
+        size: '640 KB',
+        type: 'pdf',
+      },
+      {
+        id: 'h5-na-003-2',
+        name: '汛期联系人名单.png',
+        size: '520 KB',
+        type: 'image',
+        thumbnailUrl:
+          'https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=400&auto=format&fit=crop',
+      },
+    ],
   },
 ];
 

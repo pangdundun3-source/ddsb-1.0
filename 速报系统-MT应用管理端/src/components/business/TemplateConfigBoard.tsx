@@ -998,6 +998,7 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
   const [draggingFieldIndex, setDraggingFieldIndex] = useState<number | null>(null);
   /** 机构侧：从全局标准模板快速复制字段 */
   const [globalTemplatePickerOpen, setGlobalTemplatePickerOpen] = useState(false);
+  const [draftGlobalTemplateId, setDraftGlobalTemplateId] = useState<string | null>(null);
 
   // Drag and drop sorting for template designer fields
   const handleDropDesignerField = (targetIndex: number) => {
@@ -1695,15 +1696,8 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
     showToast('已撤回更改，恢复为已保存配置');
   };
 
-  const ADD_SCORE_RULE_OPTION = '__add_score_rule__';
-  const ADD_AUDIT_FLOW_OPTION = '__add_audit_flow__';
-
-  // Select score rule (pending modification)；下拉末项可直接新增
+  // Select score rule (pending modification)
   const handleSelectScoreRule = (ruleId: string) => {
-    if (ruleId === ADD_SCORE_RULE_OPTION) {
-      handleManageScoringRules();
-      return;
-    }
     if (!activeTemplate) return;
     setPendingOtherConfig(prev => ({
       templateId: activeTemplate.id,
@@ -1762,12 +1756,8 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
     }
   };
 
-  // Switch and select audit flow (pending modification)；下拉末项可直接新增
+  // Switch and select audit flow (pending modification)
   const handleSelectAuditFlow = (flowId: string) => {
-    if (flowId === ADD_AUDIT_FLOW_OPTION) {
-      handleManageWorkflowModel();
-      return;
-    }
     if (!activeTemplate) return;
     setPendingOtherConfig(prev => ({
       templateId: activeTemplate.id,
@@ -2630,7 +2620,10 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setGlobalTemplatePickerOpen(true)}
+                      onClick={() => {
+                        setDraftGlobalTemplateId(null);
+                        setGlobalTemplatePickerOpen(true);
+                      }}
                       className="flex items-center gap-1.5 text-xs text-[#1E5ABB] hover:bg-blue-50 font-medium px-2 py-1 rounded-md border border-blue-200 bg-white transition-colors cursor-pointer"
                       title="从全局启用模板中选择并复制字段"
                     >
@@ -3049,7 +3042,10 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
         {globalTemplatePickerOpen && (
           <div
             className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-6"
-            onClick={() => setGlobalTemplatePickerOpen(false)}
+            onClick={() => {
+              setGlobalTemplatePickerOpen(false);
+              setDraftGlobalTemplateId(null);
+            }}
           >
             <div
               className="w-full max-w-[440px] bg-white rounded-xl shadow-2xl overflow-hidden"
@@ -3059,12 +3055,15 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-gray-800">选择全局标准模板</div>
                   <div className="text-[11px] text-gray-400 mt-0.5">
-                    选择后将复制其字段到当前表单
+                    选择后点击确认，将复制其字段到当前表单
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setGlobalTemplatePickerOpen(false)}
+                  onClick={() => {
+                    setGlobalTemplatePickerOpen(false);
+                    setDraftGlobalTemplateId(null);
+                  }}
                   className="w-7 h-7 shrink-0 rounded flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -3076,26 +3075,68 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
                     暂无同类型已启用的全局模板
                   </div>
                 ) : (
-                  enabledGlobalTemplates.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        applyTemplateFields(t, `已复制「${t.name}」的字段`);
-                        setGlobalTemplatePickerOpen(false);
-                      }}
-                      className="w-full text-left px-3 py-2.5 rounded-lg border border-gray-100 hover:border-blue-200 hover:bg-blue-50/60 transition-colors cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-gray-800 truncate">{t.name}</span>
-                        <span className="shrink-0 text-[10px] text-gray-400">{t.fields.length} 个字段</span>
-                      </div>
-                      {t.description ? (
-                        <div className="mt-1 text-[11px] text-gray-400 line-clamp-2">{t.description}</div>
-                      ) : null}
-                    </button>
-                  ))
+                  enabledGlobalTemplates.map((t) => {
+                    const active = t.id === draftGlobalTemplateId;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setDraftGlobalTemplateId(t.id)}
+                        className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer ${
+                          active
+                            ? 'border-blue-400 bg-blue-50/80 ring-1 ring-blue-200'
+                            : 'border-gray-100 hover:border-blue-200 hover:bg-blue-50/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`text-xs font-bold truncate ${
+                              active ? 'text-[#1E5ABB]' : 'text-gray-800'
+                            }`}
+                          >
+                            {t.name}
+                          </span>
+                          <span className="shrink-0 text-[10px] text-gray-400">
+                            {t.fields.length} 个字段
+                          </span>
+                        </div>
+                        {t.description ? (
+                          <div className="mt-1 text-[11px] text-gray-400 line-clamp-2">
+                            {t.description}
+                          </div>
+                        ) : null}
+                      </button>
+                    );
+                  })
                 )}
+              </div>
+              <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGlobalTemplatePickerOpen(false);
+                    setDraftGlobalTemplateId(null);
+                  }}
+                  className="px-4 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-semibold text-gray-600 transition-colors cursor-pointer"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  disabled={!draftGlobalTemplateId}
+                  onClick={() => {
+                    const selected = enabledGlobalTemplates.find(
+                      (t) => t.id === draftGlobalTemplateId
+                    );
+                    if (!selected) return;
+                    applyTemplateFields(selected, `已复制「${selected.name}」的字段`);
+                    setGlobalTemplatePickerOpen(false);
+                    setDraftGlobalTemplateId(null);
+                  }}
+                  className="px-4 py-1.5 rounded-lg bg-[#1E5ABB] hover:bg-[#134092] disabled:bg-blue-300 disabled:cursor-not-allowed text-xs font-semibold text-white transition-colors cursor-pointer"
+                >
+                  确认
+                </button>
               </div>
             </div>
           </div>
@@ -3665,9 +3706,18 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
                     <div className="space-y-3">
                       {/* Select Rule */}
                       <div>
-                        <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                          关联打分规则
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <label className="text-xs font-medium text-gray-700">关联打分规则</label>
+                          <button
+                            type="button"
+                            onClick={handleManageScoringRules}
+                            className="shrink-0 inline-flex items-center gap-0.5 rounded-md border border-blue-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-[#1E5ABB] hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
+                            title="新增打分规则"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>新增</span>
+                          </button>
+                        </div>
                         <div className="relative">
                           <select
                             value={selectedScoreRule?.id || ''}
@@ -3682,7 +3732,6 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
                                 {rule.name} ({rule.maxScore}分)
                               </option>
                             ))}
-                            <option value={ADD_SCORE_RULE_OPTION}>＋ 新增打分规则</option>
                           </select>
                           <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
@@ -3740,9 +3789,18 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
                     <div className="space-y-3.5">
                       {/* 关联审核流程 Dropdown */}
                       <div>
-                        <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                          关联审核流程
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <label className="text-xs font-medium text-gray-700">关联审核流程</label>
+                          <button
+                            type="button"
+                            onClick={handleManageWorkflowModel}
+                            className="shrink-0 inline-flex items-center gap-0.5 rounded-md border border-blue-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-[#1E5ABB] hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
+                            title="新增审核流程"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>新增</span>
+                          </button>
+                        </div>
                         <div className="relative">
                           <select
                             value={selectedFlow?.id || ''}
@@ -3757,7 +3815,6 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
                                 {flow.name}
                               </option>
                             ))}
-                            <option value={ADD_AUDIT_FLOW_OPTION}>＋ 新增审核流程</option>
                           </select>
                           <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>

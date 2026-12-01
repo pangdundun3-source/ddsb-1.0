@@ -1,9 +1,12 @@
 import React from 'react';
-import { AnnouncementUrgency, AppNotification } from '../types';
+import { AnnouncementUrgency, AppNotification, ReportAttachment } from '../types';
 import { DetailBottomSheet } from './DetailBottomSheet';
 import {
   Megaphone,
-  Building2,
+  Paperclip,
+  FileText,
+  Image as ImageIcon,
+  Download,
 } from 'lucide-react';
 
 const ANNOUNCEMENT_URGENCY_META: Record<AnnouncementUrgency, string> = {
@@ -22,6 +25,7 @@ interface AnnouncementDetailViewProps {
 export const AnnouncementDetailView: React.FC<AnnouncementDetailViewProps> = ({
   announcement,
   onClose,
+  onToast,
 }) => {
   // Rich official announcement contents for realistic government communication
   const getAnnouncementDetails = (id: string) => {
@@ -92,6 +96,19 @@ export const AnnouncementDetailView: React.FC<AnnouncementDetailViewProps> = ({
   };
 
   const detailData = getAnnouncementDetails(announcement.id);
+  const attachments = announcement.attachments || [];
+
+  const downloadAtt = (att: ReportAttachment) => {
+    onToast?.(`正在下载附件：${att.name}${att.size ? `（${att.size}）` : ''}`);
+  };
+
+  const fileKindLabel = (att: ReportAttachment) => {
+    if (att.type === 'image') return '图片';
+    if (att.type === 'pdf') return 'PDF';
+    if (att.type === 'video') return '视频';
+    if (att.type === 'link') return '链接';
+    return '文件';
+  };
 
   return (
     <DetailBottomSheet open onClose={onClose}>
@@ -125,7 +142,7 @@ export const AnnouncementDetailView: React.FC<AnnouncementDetailViewProps> = ({
 
         {/* Announcement Document Card */}
         <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-4">
-          {/* Structured Document Body */}
+          {/* Structured Document Body（正文 + 发布单位/时间一体） */}
           <div className="space-y-3.5 text-slate-700 text-xs">
             {detailData.sections.map((sec, idx) => (
               <div key={idx} className="space-y-1.5">
@@ -152,17 +169,62 @@ export const AnnouncementDetailView: React.FC<AnnouncementDetailViewProps> = ({
                 )}
               </div>
             ))}
+
+            <div className="pt-2 flex flex-col items-end text-right space-y-0.5 text-slate-500">
+              <div className="font-bold text-slate-800 text-[11px]">{detailData.department}</div>
+              <div className="text-[10px] font-mono text-slate-400">
+                {announcement.time.slice(0, 10)}
+              </div>
+            </div>
           </div>
 
-          {/* Official Issuing Footer */}
-          <div className="pt-4 border-t border-slate-100 flex flex-col items-end text-right space-y-1 text-slate-500 font-serif">
-            <div className="font-bold text-slate-800 text-[11px]">
-              {detailData.department}
+          {attachments.length > 0 && (
+            <div className="pt-3 border-t border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <Paperclip className="w-3.5 h-3.5 text-blue-600" />
+                  <span>公告附件</span>
+                </h4>
+                <span className="text-[10px] text-slate-400">共 {attachments.length} 个</span>
+              </div>
+              <div className="space-y-2">
+                {attachments.map((att) => {
+                  const isImage = att.type === 'image';
+                  return (
+                    <div
+                      key={att.id}
+                      className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5"
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
+                        {isImage && att.thumbnailUrl ? (
+                          <img src={att.thumbnailUrl} alt="" className="w-full h-full object-cover" />
+                        ) : isImage ? (
+                          <ImageIcon className="w-4 h-4 text-sky-600" />
+                        ) : (
+                          <FileText className="w-4 h-4 text-rose-600" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[12px] font-bold text-slate-800 truncate">{att.name}</div>
+                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                          {fileKindLabel(att)}
+                          {att.size ? ` · ${att.size}` : ''}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => downloadAtt(att)}
+                        className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 active:bg-blue-100"
+                      >
+                        <Download className="w-3 h-3" />
+                        下载
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="text-[10px] font-mono text-slate-400">
-              {announcement.time.slice(0, 10)}
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </DetailBottomSheet>

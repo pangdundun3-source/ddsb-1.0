@@ -14,7 +14,8 @@ import {
   ShieldCheck,
   CreditCard,
   Users,
-  Info
+  Info,
+  Plus
 } from 'lucide-react';
 
 export interface TemplateOtherConfigData {
@@ -206,8 +207,6 @@ export const TemplateOtherConfigPanel: React.FC<TemplateOtherConfigPanelProps> =
 
   // 1. Report template state (Score rules & Audit flows) — 与 MT 一致：未关联时空选，须两项都关联后才可保存
   const [activeTab, setActiveTab] = useState<'score' | 'flow'>('score');
-  const ADD_SCORE_RULE_OPTION = '__add_score_rule__';
-  const ADD_AUDIT_FLOW_OPTION = '__add_audit_flow__';
 
   const pickAvailableId = (preferred: string | undefined, options: { id: string }[]) => {
     if (preferred && preferred !== 'none' && options.some((item) => item.id === preferred)) {
@@ -355,20 +354,12 @@ export const TemplateOtherConfigPanel: React.FC<TemplateOtherConfigPanelProps> =
   };
 
   const handleSelectScoreRule = (value: string) => {
-    if (value === ADD_SCORE_RULE_OPTION) {
-      onNavigateToModule?.('audit_score');
-      return;
-    }
     setSelectedScoreRuleId(value);
     setIsDirty(true);
     setSavedSuccess(false);
   };
 
   const handleSelectAuditFlow = (value: string) => {
-    if (value === ADD_AUDIT_FLOW_OPTION) {
-      onNavigateToModule?.('audit_flow');
-      return;
-    }
     setSelectedFlowId(value);
     setIsDirty(true);
     setSavedSuccess(false);
@@ -695,9 +686,20 @@ export const TemplateOtherConfigPanel: React.FC<TemplateOtherConfigPanelProps> =
               /* Tab 1: 规则打分关联 */
               <div className="space-y-4">
                 <div>
-                  <label className="block text-[11px] text-gray-600 font-medium mb-1">
-                    关联打分规则
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] text-gray-600 font-medium">关联打分规则</label>
+                    {onNavigateToModule && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateToModule('audit_score')}
+                        className="shrink-0 inline-flex items-center gap-0.5 rounded-md border border-blue-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-[#1E5ABB] hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
+                        title="新增打分规则"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>新增</span>
+                      </button>
+                    )}
+                  </div>
                   <select
                     value={selectedScoreRuleId}
                     onChange={e => handleSelectScoreRule(e.target.value)}
@@ -711,9 +713,6 @@ export const TemplateOtherConfigPanel: React.FC<TemplateOtherConfigPanelProps> =
                         {r.name} {r.totalScore ? `(${r.totalScore}分)` : ''}
                       </option>
                     ))}
-                    {onNavigateToModule && (
-                      <option value={ADD_SCORE_RULE_OPTION}>＋ 新增打分规则</option>
-                    )}
                   </select>
                 </div>
 
@@ -771,9 +770,20 @@ export const TemplateOtherConfigPanel: React.FC<TemplateOtherConfigPanelProps> =
               /* Tab 2: 审核流程关联 */
               <div className="space-y-4">
                 <div>
-                  <label className="block text-[11px] text-gray-600 font-medium mb-1">
-                    关联审核流程
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] text-gray-600 font-medium">关联审核流程</label>
+                    {onNavigateToModule && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateToModule('audit_flow')}
+                        className="shrink-0 inline-flex items-center gap-0.5 rounded-md border border-blue-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-[#1E5ABB] hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
+                        title="新增审核流程"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>新增</span>
+                      </button>
+                    )}
+                  </div>
                   <select
                     value={selectedFlowId}
                     onChange={e => handleSelectAuditFlow(e.target.value)}
@@ -787,9 +797,6 @@ export const TemplateOtherConfigPanel: React.FC<TemplateOtherConfigPanelProps> =
                         {f.name} ({f.flowDepth || f.auditNodes?.length || 1}级)
                       </option>
                     ))}
-                    {onNavigateToModule && (
-                      <option value={ADD_AUDIT_FLOW_OPTION}>＋ 新增审核流程</option>
-                    )}
                   </select>
                 </div>
 

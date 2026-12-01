@@ -153,6 +153,8 @@ export interface AppNotification {
   publisher?: string;
   /** 仅平台公告：紧急程度 */
   urgency?: AnnouncementUrgency;
+  /** 仅平台公告：公文附件 */
+  attachments?: ReportAttachment[];
   /** 仅结果通知：中间通过 / 驳回 / 终审采纳 / 转办 */
   resultKind?: NotificationResultKind;
   /** 仅待办通知：普通待办 / 超时提醒 */

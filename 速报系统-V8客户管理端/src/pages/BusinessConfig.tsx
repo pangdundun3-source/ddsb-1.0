@@ -266,6 +266,8 @@ interface ConfigModuleItem {
   period?: 'today' | 'week' | 'month' | 'quarter' | 'year' | 'custom';
   pages?: MetricDisplayPage[];
   isDefault?: boolean;
+  /** 机构侧快捷上报模板（报送类；全机构仅允许一个） */
+  isQuickReportTemplate?: boolean;
   status: '启用' | '停用';
   activatedStatus?: '已开通' | '未开通';
   /** 链接提取套餐独立开通标记（由应用端同步） */
@@ -828,6 +830,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
         name: '突发事件快速上报',
         templateType: '报送',
         isDefault: false,
+        isQuickReportTemplate: true,
         status: '启用',
         updateTime: '2023-11-02 14:30:22',
         description: '精简版快速通道，优先确保事件核心要素第一时间到达',
@@ -1276,7 +1279,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                 return applyAll || flow.relatedTemplateId === tpl.id;
               });
               if (!boundById && !boundByFlowApply) return tpl;
-              return { ...tpl, status: '停用' as const, updateTime: nowStr };
+              return { ...tpl, status: '停用' as const, isQuickReportTemplate: false, updateTime: nowStr };
             })
           };
         }
@@ -1344,6 +1347,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
   const [draggingFieldIndex, setDraggingFieldIndex] = useState<number | null>(null);
   const [fieldAddNotice, setFieldAddNotice] = useState('');
   const [globalTemplatePickerOpen, setGlobalTemplatePickerOpen] = useState(false);
+  const [draftGlobalTemplateId, setDraftGlobalTemplateId] = useState<string | null>(null);
   const latestFieldRef = useRef<HTMLDivElement | null>(null);
   const [previewValues, setPreviewValues] = useState<Record<string, string>>({});
 
@@ -1437,6 +1441,14 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [isTemplateDetailPageOpen, setIsTemplateDetailPageOpen] = useState(false);
   const [templateDetailMode, setTemplateDetailMode] = useState<'create' | 'edit' | 'view'>('create');
+  /** 未设置快捷上报时的提示条；每次进入模板配置模块重置，支持手动关闭 */
+  const [quickReportTipDismissed, setQuickReportTipDismissed] = useState(false);
+
+  useEffect(() => {
+    if (activeModule === 'report_template') {
+      setQuickReportTipDismissed(false);
+    }
+  }, [activeModule]);
 
   // Desktop 3-column widths for template workbench (mouse-draggable, synced with MT)
   const [leftColWidth, setLeftColWidth] = useState(() => readStoredColumnWidths().left);
@@ -2989,6 +3001,23 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
     setFieldAddNotice(`已复制「${source.name}」的字段`);
   };
 
+  const openGlobalTemplatePicker = () => {
+    setDraftGlobalTemplateId(null);
+    setGlobalTemplatePickerOpen(true);
+  };
+
+  const closeGlobalTemplatePicker = () => {
+    setGlobalTemplatePickerOpen(false);
+    setDraftGlobalTemplateId(null);
+  };
+
+  const confirmGlobalTemplatePicker = () => {
+    const selected = enabledGlobalTemplatesForDesigner.find((t) => t.id === draftGlobalTemplateId);
+    if (!selected) return;
+    applyGlobalTemplateFields(selected);
+    closeGlobalTemplatePicker();
+  };
+
   /** 清空字段，恢复为初始状态（报送保留固定字段骨架） */
   const resetFormFieldsToInitial = () => {
     const emptyFields =
@@ -3598,6 +3627,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
         ...item,
         [clearKey]: undefined,
         status: '停用' as const,
+        isQuickReportTemplate: false,
         updateTime: now
       };
     });
@@ -3736,12 +3766,46 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
             ? {
                 ...item,
                 status: newStatus,
+                ...(activeModule === 'report_template' && newStatus === '停用'
+                  ? { isQuickReportTemplate: false }
+                  : {}),
                 updateTime: nowStr
               }
             : item
         )
       };
     });
+  };
+
+  /** 机构侧：设为 / 取消快捷上报模板（报送类唯一） */
+  const handleToggleQuickReportTemplate = async (item: ConfigModuleItem) => {
+    if ((item.templateType || '报送') !== '报送') return;
+
+    if (item.isQuickReportTemplate) {
+      setDataStore((prev) => ({
+        ...prev,
+        report_template: (prev.report_template || []).map((tpl) =>
+          tpl.id === item.id ? { ...tpl, isQuickReportTemplate: false } : tpl
+        )
+      }));
+      showConfigToast('已取消快捷上报模板');
+      return;
+    }
+
+    if (item.status !== '启用') {
+      await alertDialog('请先启用该模板，再设为快捷上报模板');
+      return;
+    }
+
+    setDataStore((prev) => ({
+      ...prev,
+      report_template: (prev.report_template || []).map((tpl) => ({
+        ...tpl,
+        isQuickReportTemplate:
+          (tpl.templateType || '报送') === '报送' ? tpl.id === item.id : Boolean(tpl.isQuickReportTemplate)
+      }))
+    }));
+    showConfigToast(`已设「${item.name}」为快捷上报模板`);
   };
 
   // Handle Delete（审核流程 / 打分规则与停用校验一致：有关联报送模板时需确认并解绑停用）
@@ -3883,6 +3947,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
       name: nextCopyName(item),
       templateType: item.templateType || '报送',
       isDefault: false,
+      isQuickReportTemplate: false,
       status: item.status || '停用',
       createTime: nowStr,
       updateTime: nowStr,
@@ -3962,6 +4027,9 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                 templateType: formTemplateType,
                 isDefault: false,
                 status: formScoreStatus,
+                ...(formScoreStatus === '停用' || formTemplateType !== '报送'
+                  ? { isQuickReportTemplate: false }
+                  : {}),
                 description: formDesc.trim(),
                 updateTime: nowStr,
                 fields: savedFields
@@ -3976,6 +4044,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
         name: formName.trim(),
         templateType: formTemplateType,
         isDefault: false,
+        isQuickReportTemplate: false,
         status: formScoreStatus,
         createTime: nowStr,
         updateTime: nowStr,
@@ -4170,7 +4239,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
         return applyAll || flow.relatedTemplateId === tpl.id;
       });
       if (!boundById && !boundByFlowApply) return tpl;
-      return { ...tpl, status: '停用' as const, updateTime: nowStr };
+      return { ...tpl, status: '停用' as const, isQuickReportTemplate: false, updateTime: nowStr };
     });
 
     return {
@@ -4911,6 +4980,10 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                 name: formName.trim(),
                 templateType: activeModule === 'report_template' ? formTemplateType : item.templateType,
                 status: activeModule === 'report_template' ? formScoreStatus : item.status,
+                ...(activeModule === 'report_template' &&
+                (formScoreStatus === '停用' || formTemplateType !== '报送')
+                  ? { isQuickReportTemplate: false }
+                  : {}),
                 description: formDesc.trim(),
                 updateTime: nowStr,
                 fields: activeModule === 'report_template' ? formFields : item.fields
@@ -4924,6 +4997,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
         name: formName.trim(),
         templateType: activeModule === 'report_template' ? formTemplateType : undefined,
         isDefault: false,
+        ...(activeModule === 'report_template' ? { isQuickReportTemplate: false } : {}),
         status: activeModule === 'report_template' ? formScoreStatus : '启用',
         createTime: nowStr,
         updateTime: nowStr,
@@ -5698,7 +5772,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setGlobalTemplatePickerOpen(true)}
+                              onClick={openGlobalTemplatePicker}
                               className="flex items-center gap-1.5 text-xs text-[#1E5ABB] hover:bg-blue-50 font-medium px-2 py-1 rounded-md border border-blue-200 bg-white transition-colors cursor-pointer"
                               title="从全局启用模板中选择并复制字段"
                             >
@@ -6123,6 +6197,28 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                               </div>
                             </div>
 
+                            {!quickReportTipDismissed &&
+                              !(dataStore.report_template || []).some(
+                                (tpl) =>
+                                  (tpl.templateType || '报送') === '报送' && Boolean(tpl.isQuickReportTemplate)
+                              ) && (
+                              <div className="mx-2.5 mt-2.5 shrink-0 flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50/90 px-2.5 py-2">
+                                <Zap className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
+                                <p className="flex-1 min-w-0 text-[11px] leading-relaxed text-sky-800">
+                                  尚未设置快捷上报模板。
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => setQuickReportTipDismissed(true)}
+                                  className="shrink-0 p-0.5 rounded text-sky-500 hover:text-sky-700 hover:bg-sky-100/80 cursor-pointer"
+                                  aria-label="关闭提示"
+                                  title="关闭"
+                                >
+                                  <WinCloseIcon className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+
                             <div className="p-3 space-y-2 bg-gray-50/20 flex-1 max-h-[750px] overflow-y-auto">
                               {sortedConfigList.length === 0 && (
                                 <div className="py-8 text-center text-[11px] text-gray-400 border border-dashed border-gray-200 rounded-lg bg-white">
@@ -6145,9 +6241,17 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                                   >
                                     {/* Row 1: Template Name + Status Switch */}
                                     <div className="flex items-center justify-between gap-2">
-                                      <h3 className={`font-bold text-xs truncate flex-1 ${isSelected ? 'text-[#1E5ABB]' : 'text-gray-900'}`} title={item.name}>
-                                        {item.name}
-                                      </h3>
+                                      <div className="min-w-0 flex items-center gap-1.5 flex-1">
+                                        <h3 className={`font-bold text-xs truncate ${isSelected ? 'text-[#1E5ABB]' : 'text-gray-900'}`} title={item.name}>
+                                          {item.name}
+                                        </h3>
+                                        {(item.templateType || '报送') === '报送' && item.isQuickReportTemplate && (
+                                          <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                                            <Zap className="w-2.5 h-2.5" />
+                                            快捷上报
+                                          </span>
+                                        )}
+                                      </div>
 
                                       {/* Status Toggle */}
                                       <button
@@ -6226,9 +6330,22 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                                           </button>
                                           {templateMoreMenuId === item.id && (
                                             <div
-                                              className="absolute right-0 top-full mt-1 z-20 w-32 py-1 bg-white rounded-lg border border-gray-200 shadow-lg text-[11px]"
+                                              className="absolute right-0 top-full mt-1 z-20 w-40 py-1 bg-white rounded-lg border border-gray-200 shadow-lg text-[11px]"
                                               onClick={e => e.stopPropagation()}
                                             >
+                                              {(item.templateType || '报送') === '报送' && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setTemplateMoreMenuId(null);
+                                                    void handleToggleQuickReportTemplate(item);
+                                                  }}
+                                                  className="w-full flex items-center gap-1.5 px-3 py-1.5 text-gray-700 hover:bg-gray-50 cursor-pointer"
+                                                >
+                                                  <Zap className="w-3 h-3 text-sky-600" />
+                                                  {item.isQuickReportTemplate ? '取消快捷上报' : '设为快捷上报模板'}
+                                                </button>
+                                              )}
                                               <button
                                                 type="button"
                                                 onClick={() => {
@@ -9515,7 +9632,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => setGlobalTemplatePickerOpen(true)}
+                                onClick={openGlobalTemplatePicker}
                                 className="flex items-center gap-1.5 text-xs text-[#1E5ABB] hover:bg-blue-50 font-bold px-2 py-1 rounded border border-blue-200 bg-white transition-colors cursor-pointer"
                                 title="从全局启用模板中选择并复制字段"
                               >
@@ -9790,7 +9907,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
       {globalTemplatePickerOpen && (
         <div
           className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-6"
-          onClick={() => setGlobalTemplatePickerOpen(false)}
+          onClick={closeGlobalTemplatePicker}
         >
           <div
             className="w-full max-w-[440px] bg-white rounded-xl shadow-2xl overflow-hidden"
@@ -9799,11 +9916,11 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
             <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-bold text-gray-800">选择全局标准模板</div>
-                <div className="text-[11px] text-gray-400 mt-0.5">选择后将复制其字段到当前表单</div>
+                <div className="text-[11px] text-gray-400 mt-0.5">选择后点击确认，将复制其字段到当前表单</div>
               </div>
               <button
                 type="button"
-                onClick={() => setGlobalTemplatePickerOpen(false)}
+                onClick={closeGlobalTemplatePicker}
                 className="w-7 h-7 shrink-0 rounded flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 cursor-pointer"
               >
                 <WinCloseIcon className="w-4 h-4" />
@@ -9815,28 +9932,55 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
                   暂无同类型已启用的全局模板
                 </div>
               ) : (
-                enabledGlobalTemplatesForDesigner.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      applyGlobalTemplateFields(t);
-                      setGlobalTemplatePickerOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-2.5 rounded-lg border border-gray-100 hover:border-blue-200 hover:bg-blue-50/60 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-gray-800 truncate">{t.name}</span>
-                      <span className="shrink-0 text-[10px] text-gray-400">
-                        {(Array.isArray(t.fields) ? t.fields.length : 0)} 个字段
-                      </span>
-                    </div>
-                    {t.description ? (
-                      <div className="mt-1 text-[11px] text-gray-400 line-clamp-2">{t.description}</div>
-                    ) : null}
-                  </button>
-                ))
+                enabledGlobalTemplatesForDesigner.map((t) => {
+                  const active = t.id === draftGlobalTemplateId;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setDraftGlobalTemplateId(t.id)}
+                      className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer ${
+                        active
+                          ? 'border-blue-400 bg-blue-50/80 ring-1 ring-blue-200'
+                          : 'border-gray-100 hover:border-blue-200 hover:bg-blue-50/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-xs font-bold truncate ${
+                            active ? 'text-[#1E5ABB]' : 'text-gray-800'
+                          }`}
+                        >
+                          {t.name}
+                        </span>
+                        <span className="shrink-0 text-[10px] text-gray-400">
+                          {(Array.isArray(t.fields) ? t.fields.length : 0)} 个字段
+                        </span>
+                      </div>
+                      {t.description ? (
+                        <div className="mt-1 text-[11px] text-gray-400 line-clamp-2">{t.description}</div>
+                      ) : null}
+                    </button>
+                  );
+                })
               )}
+            </div>
+            <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeGlobalTemplatePicker}
+                className="px-4 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-semibold text-gray-600 transition-colors cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={confirmGlobalTemplatePicker}
+                disabled={!draftGlobalTemplateId}
+                className="px-4 py-1.5 rounded-lg bg-[#1E5ABB] hover:bg-[#134092] disabled:bg-blue-300 disabled:cursor-not-allowed text-xs font-semibold text-white transition-colors cursor-pointer"
+              >
+                确认
+              </button>
             </div>
           </div>
         </div>

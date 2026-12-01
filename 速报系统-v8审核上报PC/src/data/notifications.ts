@@ -1,4 +1,55 @@
-import type { AnnouncementUrgency, NotificationItem, NotificationType } from '../types';
+import type { AnnouncementUrgency, Attachment, NotificationItem, NotificationType } from '../types';
+
+const NOTICE_ATTACHMENTS: Record<string, Attachment[]> = {
+  'notif-u1': [
+    {
+      id: 'na-u1-1',
+      name: '即报即审与首发定标实施细则.pdf',
+      size: '1.2 MB',
+      type: 'pdf',
+    },
+    {
+      id: 'na-u1-2',
+      name: '首发定标操作示意图.png',
+      size: '860 KB',
+      type: 'image',
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=400&auto=format&fit=crop',
+    },
+  ],
+  'notif-u6': [
+    {
+      id: 'na-u6-1',
+      name: '重点时段值班值守安排表.xlsx',
+      size: '420 KB',
+      type: 'pdf',
+    },
+  ],
+  'notif-r2': [
+    {
+      id: 'na-r2-1',
+      name: '网格员专属激活操作指引.pdf',
+      size: '980 KB',
+      type: 'pdf',
+    },
+  ],
+  'notif-r6': [
+    {
+      id: 'na-r6-1',
+      name: '汛期值班值守安排通知.pdf',
+      size: '640 KB',
+      type: 'pdf',
+    },
+    {
+      id: 'na-r6-2',
+      name: '汛期联系人名单.png',
+      size: '520 KB',
+      type: 'image',
+      thumbnailUrl:
+        'https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=400&auto=format&fit=crop',
+    },
+  ],
+};
 
 export const NOTIFICATION_TYPE_META: Record<NotificationType, { label: string; tone: string; actionText: string }> = {
   platform_notice: { label: '平台公告', tone: 'text-[#7E22CE] bg-[#F3E8FF]', actionText: '查看公告' },
@@ -48,7 +99,8 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     time: '2026-11-10 09:20',
     isUnread: true,
     announcementContent:
-      '为进一步提升网络综合治理效能与基层舆情响应敏捷度，平台现全面推行突发舆情“1小时内初审响应、同源同地址线索首发智能比对定标”机制。\n\n一、初审时限要求：各直属网信部门与镇街网格员上报线索后，值班审核员须在1小时内完成首轮真实性核验与研判分类。\n二、首发定标机制：依托速豹自研智能去重比对算法，对全网首报同类风险线索的基层网格单位打上“疑似首发/首发件”权威标记，并在季度考核评价中给予积分倾斜与表扬。\n三、规范核验流程：请各级网格员严格对照事实要素、源头链接和核实凭证，确保舆情信息查证详实、链条闭环。'
+      '为进一步提升网络综合治理效能与基层舆情响应敏捷度，平台现全面推行突发舆情“1小时内初审响应、同源同地址线索首发智能比对定标”机制。\n\n一、初审时限要求：各直属网信部门与镇街网格员上报线索后，值班审核员须在1小时内完成首轮真实性核验与研判分类。\n二、首发定标机制：依托速豹自研智能去重比对算法，对全网首报同类风险线索的基层网格单位打上“疑似首发/首发件”权威标记，并在季度考核评价中给予积分倾斜与表扬。\n三、规范核验流程：请各级网格员严格对照事实要素、源头链接和核实凭证，确保舆情信息查证详实、链条闭环。',
+    attachments: NOTICE_ATTACHMENTS['notif-u1'],
   },
   {
     id: 'notif-u2',
@@ -135,7 +187,8 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     time: '2026-11-08 10:00',
     isUnread: true,
     announcementContent:
-      '11月中下旬实行加强值班制度。\n\n一、各单位须安排专人值班，值班期间保持通讯畅通。\n二、遇突发舆情须在30分钟内通过速报系统首报。\n三、值班表请于11月7日前报送市委网信办。'
+      '11月中下旬实行加强值班制度。\n\n一、各单位须安排专人值班，值班期间保持通讯畅通。\n二、遇突发舆情须在30分钟内通过速报系统首报。\n三、值班表请于11月7日前报送市委网信办。',
+    attachments: NOTICE_ATTACHMENTS['notif-u6'],
   },
 
   // —— 已读：平台公告 / 待办通知 / 结果通知 ——
@@ -160,7 +213,8 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     isUnread: false,
     readAt: '2026-11-06 09:15',
     announcementContent:
-      '系统已上线专属激活码通道。\n\n一、激活方式：网格员在登录页选择“激活账号”，录入单位下发的专属激活码，即可自动带入所属单位与角色信息。\n二、实名要求：激活时需完成手机号验证与实名信息填写。\n三、问题反馈：激活过程中遇到问题，请联系所属单位管理员或市大数据中心。'
+      '系统已上线专属激活码通道。\n\n一、激活方式：网格员在登录页选择“激活账号”，录入单位下发的专属激活码，即可自动带入所属单位与角色信息。\n二、实名要求：激活时需完成手机号验证与实名信息填写。\n三、问题反馈：激活过程中遇到问题，请联系所属单位管理员或市大数据中心。',
+    attachments: NOTICE_ATTACHMENTS['notif-r2'],
   },
   {
     id: 'notif-r3',
@@ -206,7 +260,8 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     isUnread: false,
     readAt: '2026-07-18 09:30',
     announcementContent:
-      '7月20日至8月31日实行汛期24小时值班制度。\n\n一、各单位须安排专人值班，值班期间保持通讯畅通。\n二、遇突发汛情舆情，须在30分钟内通过速报系统首报。\n三、值班表请于7月19日前报送市委网信办。'
+      '7月20日至8月31日实行汛期24小时值班制度。\n\n一、各单位须安排专人值班，值班期间保持通讯畅通。\n二、遇突发汛情舆情，须在30分钟内通过速报系统首报。\n三、值班表请于7月19日前报送市委网信办。',
+    attachments: NOTICE_ATTACHMENTS['notif-r6'],
   },
   {
     id: 'notif-r7',
