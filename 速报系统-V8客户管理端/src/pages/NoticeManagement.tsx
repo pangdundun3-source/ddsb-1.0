@@ -15,6 +15,7 @@ import {
   createNoticeItem
 } from '../services/noticeService';
 import { AttachmentPreviewModal } from '../components/AttachmentPreviewModal';
+import { DateRangeField } from '../components/DateRangeField';
 import { NoticeRecipientSelector } from '../components/NoticeRecipientSelector';
 import { NoticeReadStatusTracker } from '../components/NoticeReadStatusTracker';
 import {
@@ -94,6 +95,8 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
   const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedPriority, setSelectedPriority] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [publishStartDate, setPublishStartDate] = useState('');
+  const [publishEndDate, setPublishEndDate] = useState('');
 
   // Attachment preview & deletion modal
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
@@ -138,6 +141,8 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
     setSearchKeyword('');
     setSelectedPriority('all');
     setSelectedStatus('all');
+    setPublishStartDate('');
+    setPublishEndDate('');
   };
 
   // Stat metrics calculation
@@ -215,6 +220,11 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
         // Status Filter
         if (selectedStatus !== 'all' && item.status !== selectedStatus) return false;
 
+        // Publish time range (compare YYYY-MM-DD)
+        const publishDate = (item.publishTime || '').slice(0, 10);
+        if (publishStartDate && (!publishDate || publishDate < publishStartDate)) return false;
+        if (publishEndDate && (!publishDate || publishDate > publishEndDate)) return false;
+
         // Keyword search
         if (searchKeyword.trim()) {
           const kw = searchKeyword.trim().toLowerCase();
@@ -231,7 +241,17 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
       .sort((a, b) => {
         return new Date(b.publishTime).getTime() - new Date(a.publishTime).getTime();
       });
-  }, [notices, activeTab, selectedPriority, selectedStatus, searchKeyword, currentUser, currentOrg]);
+  }, [
+    notices,
+    activeTab,
+    selectedPriority,
+    selectedStatus,
+    publishStartDate,
+    publishEndDate,
+    searchKeyword,
+    currentUser,
+    currentOrg
+  ]);
 
   // Navigation handlers
   const handleOpenDetail = (notice: NoticeItem) => {
@@ -382,6 +402,9 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
       setSelectedNotice(updatedItem);
       if (isDraft) {
         showToast('草稿已保存');
+        setActiveTab('draft');
+        setPageView('list');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
       showToast('公告已成功更新并同步发布');
@@ -397,8 +420,10 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
       updateNoticesState([newNotice, ...notices]);
       setSelectedNotice(newNotice);
       if (isDraft) {
-        setFormMode('edit');
         showToast('已存入草稿箱');
+        setActiveTab('draft');
+        setPageView('list');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
       showToast('🎉 公告发布成功并已实时同步至全网各接入终端');
@@ -1622,6 +1647,22 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
             </select>
           </div>
 
+          {/* Publish time range */}
+          <div className="flex items-center space-x-2 shrink-0">
+            <span className="text-xs text-slate-500 shrink-0 font-medium">发布时间：</span>
+            <DateRangeField
+              variant="native"
+              startValue={publishStartDate}
+              endValue={publishEndDate}
+              onStartChange={setPublishStartDate}
+              onEndChange={setPublishEndDate}
+              title="发布时间区间"
+              startTitle="发布开始日期"
+              endTitle="发布结束日期"
+              className="!rounded-xl !border-slate-200 !bg-slate-50 !shadow-none hover:!border-slate-300 focus-within:!border-[#1E5ABB] focus-within:!ring-[#1E5ABB]/20"
+            />
+          </div>
+
           {/* Actions: 查询 和 重置 */}
           <div className="flex items-center space-x-2 shrink-0 justify-end">
             <button
@@ -1670,7 +1711,7 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                   <th className="py-3.5 px-4">公告标题</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">受众范围</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">发布人/发布时间</th>
-                  <th className="py-3.5 px-4 w-48 text-right">操作</th>
+                  <th className="py-3.5 px-4 min-w-[220px] whitespace-nowrap text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
@@ -1712,14 +1753,14 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                           <span className="text-[11px] text-slate-400 font-mono">{notice.publishTime}</span>
                         </div>
                       </td>
-                      <td className="py-4 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end space-x-1">
+                      <td className="py-4 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1 flex-nowrap">
                           <button
                             onClick={() => handleOpenDetail(notice)}
-                            className="px-2.5 py-1 bg-blue-50 hover:bg-[#1E5ABB] text-[#1E5ABB] hover:text-white rounded text-[11px] font-bold transition-colors cursor-pointer flex items-center space-x-1"
+                            className="px-2.5 py-1 bg-blue-50 hover:bg-[#1E5ABB] text-[#1E5ABB] hover:text-white rounded text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                             title="查看详情"
                           >
-                            <Eye className="w-3 h-3" />
+                            <Eye className="w-3 h-3 shrink-0" />
                             <span>详情</span>
                           </button>
                           {/* 草稿箱：详情 + 编辑 + 删除 */}
@@ -1727,18 +1768,18 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                             <>
                               <button
                                 onClick={() => handleStartEdit(notice, 'list')}
-                                className="px-2.5 py-1 bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 rounded text-[11px] font-bold transition-colors cursor-pointer flex items-center space-x-1"
+                                className="px-2.5 py-1 bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 rounded text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                                 title="编辑公文详情"
                               >
-                                <Edit className="w-3 h-3" />
+                                <Edit className="w-3 h-3 shrink-0" />
                                 <span>编辑</span>
                               </button>
                               <button
                                 onClick={() => setDeleteConfirmNotice(notice)}
-                                className="px-2.5 py-1 bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 rounded text-[11px] font-bold transition-colors cursor-pointer flex items-center space-x-1"
+                                className="px-2.5 py-1 bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 rounded text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                                 title="删除公文"
                               >
-                                <Trash2 className="w-3 h-3" />
+                                <Trash2 className="w-3 h-3 shrink-0" />
                                 <span>删除</span>
                               </button>
                             </>
@@ -1747,10 +1788,10 @@ export const NoticeManagement: React.FC<NoticeManagementProps> = ({
                           {activeTab !== 'draft' && canRecallNotice(notice) && (
                             <button
                               onClick={(e) => handleRecall(notice.id, e)}
-                              className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded text-[11px] font-bold transition-colors cursor-pointer flex items-center space-x-1"
+                              className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                               title={recallWindowHint(notice)}
                             >
-                              <RotateCcw className="w-3 h-3" />
+                              <RotateCcw className="w-3 h-3 shrink-0" />
                               <span>撤回</span>
                             </button>
                           )}
