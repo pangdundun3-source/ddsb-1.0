@@ -25,6 +25,8 @@ import { PaginationBar } from '../components/PaginationBar';
 import { DateRangeField } from '../components/DateRangeField';
 import { OrgTreeFilterPanel } from '../components/OrgTreeFilterPanel';
 import {
+  getOrgById,
+  getOrgChildrenOf,
   INITIAL_ORG_NODES,
   matchOrganizationByFilter,
 } from '../data/userOrgShared';
@@ -520,8 +522,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   const [startDate, setStartDate] = useState(toSlashDate(PRESET_RANGES.d7.start));
   const [endDate, setEndDate] = useState(toSlashDate(PRESET_RANGES.d7.end));
   const [customFieldKey, setCustomFieldKey] = useState(0);
-  /** 左侧组织树草稿；点「查询」后写入 appliedOrgFilter 生效 */
-  /** null = 根节点「台中市网信办」总数据（默认） */
+  /** 左侧组织树；点选即时生效（null = 未选中，全域总数据） */
   const [draftOrgFilter, setDraftOrgFilter] = useState<string | null>(null);
   const [appliedOrgFilter, setAppliedOrgFilter] = useState<string | null>(null);
   const [personGroupFilter, setPersonGroupFilter] = useState<string[]>([]);
@@ -663,6 +664,28 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
     );
     return sortOrgLikeRecords(filtered, orgSort);
   }, [orgSort, appliedOrgFilter]);
+
+  const orgScopeLabel = appliedOrgFilter
+    ? getOrgById(INITIAL_ORG_NODES, appliedOrgFilter)?.name || '指定组织'
+    : '全域';
+  /** 仅全域展示一级组织数量；选中后只显示组织名 */
+  const topLevelOrgCount = getOrgChildrenOf(INITIAL_ORG_NODES, null).length;
+  const orgScopeMeta = (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600">
+      <Globe2 className="h-3.5 w-3.5 shrink-0 text-[#1D58C9]" />
+      <span className="min-w-0 truncate font-semibold text-slate-800" title={orgScopeLabel}>
+        {orgScopeLabel}
+      </span>
+      {!appliedOrgFilter && (
+        <>
+          <span className="shrink-0 text-slate-400">·</span>
+          <span className="shrink-0 text-slate-500">统计组织</span>
+          <strong className="shrink-0 font-mono text-sm font-bold text-[#1D58C9]">{topLevelOrgCount}</strong>
+          <span className="shrink-0 text-slate-400">个</span>
+        </>
+      )}
+    </span>
+  );
 
   const sortedGroups = useMemo(() => sortOrgLikeRecords(groupRecords, groupSort), [groupSort]);
 
@@ -833,10 +856,21 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   };
 
   const evalTabs: { id: EvalTab; label: string; desc: string; icon: React.ReactNode }[] = [
-    { id: 'org', label: '组织节点考核', desc: '按组织节点排行', icon: <Building2 className="h-4 w-4" /> },
+    {
+      id: 'org',
+      label: '组织节点考核',
+      desc: '按组织节点汇总参评情况、报送采纳与审核表现，生成综合得分与排行',
+      icon: <Building2 className="h-4 w-4" />,
+    },
     // 群组考核入口隐藏，页面与数据保留便于后期再开
-    { id: 'person', label: '人员考核', desc: '报送考核与审核考核', icon: <UserRound className="h-4 w-4" /> },
+    {
+      id: 'person',
+      label: '人员考核',
+      desc: '按人员维度分别查看报送考核与审核考核结果，支持组织筛选与明细导出',
+      icon: <UserRound className="h-4 w-4" />,
+    },
   ];
+  const activeEvalTab = evalTabs.find((item) => item.id === tab) || evalTabs[0];
 
   const handleExportData = () => {
     const stamp = formatExportDate();
@@ -1048,41 +1082,44 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
 
   const renderPageFilters = () => (
     <section className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:px-5">
-      {/* 标题区与 Tab 合并：奖杯 + 左右切换 + 统计更新 */}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
-            <Trophy className="h-5 w-5" />
-          </span>
-          <nav
-            className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#E4EDF7] bg-[#F0F5FA] p-1"
-            role="tablist"
-            aria-label="考核页面"
-          >
-            {evalTabs.map((item) => {
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(item.id)}
-                  className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs transition select-none ${
-                    active
-                      ? 'bg-white font-semibold text-[#1B5BD6] shadow-xs'
-                      : 'font-medium text-slate-600 hover:text-slate-900'
-                  }`}
-                  title={item.desc}
-                >
-                  <span className={active ? 'text-[#1B5BD6]' : 'text-slate-400'}>{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+      {/* 标题区与 Tab 合并：奖杯 + 左右切换 + 标题描述 + 统计更新 */}
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
+              <Trophy className="h-5 w-5" />
+            </span>
+            <nav
+              className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#E4EDF7] bg-[#F0F5FA] p-1"
+              role="tablist"
+              aria-label="考核页面"
+            >
+              {evalTabs.map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setTab(item.id)}
+                    className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs transition select-none ${
+                      active
+                        ? 'bg-white font-semibold text-[#1B5BD6] shadow-xs'
+                        : 'font-medium text-slate-600 hover:text-slate-900'
+                    }`}
+                    title={item.desc}
+                  >
+                    <span className={active ? 'text-[#1B5BD6]' : 'text-slate-400'}>{item.icon}</span>
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+          <p className="pl-12 text-xs leading-relaxed text-slate-400">{activeEvalTab.desc}</p>
         </div>
-        <div className="inline-flex items-center gap-1.5 text-xs text-slate-400 tabular-nums">
+        <div className="inline-flex items-center gap-1.5 pt-2 text-xs text-slate-400 tabular-nums">
           <span>统计更新</span>
           <span>{statsUpdatedAt}</span>
           <button
@@ -1191,8 +1228,12 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
       <OrgTreeFilterPanel
         value={draftOrgFilter}
-        onChange={setDraftOrgFilter}
-        rootOrgName="台中市网信办"
+        onChange={(orgId) => {
+          setDraftOrgFilter(orgId);
+          setAppliedOrgFilter(orgId);
+          setStatsUpdatedAt(formatStatsClock());
+        }}
+        footerHint="默认展示一级组织节点；点选后右侧考核即时更新，再点可选中项可取消"
         className="xl:self-stretch"
       />
       <div className="min-w-0 flex-1 space-y-4">
@@ -1206,17 +1247,9 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                   <Target className="h-4 w-4" />
                 </span>
                 <h2 className="text-sm font-bold text-slate-800">考核指标</h2>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600">
-                  <Globe2 className="h-3.5 w-3.5 text-[#1D58C9]" />
-                  <span className="font-semibold text-slate-800">
-                    {appliedOrgFilter
-                      ? `${INITIAL_ORG_NODES.find((n) => n.id === appliedOrgFilter)?.name || '指定组织'} · 参评组织`
-                      : '台中市网信办 · 参评组织'}
-                  </span>
-                  <strong className="font-mono text-sm font-bold text-[#1D58C9]">28</strong>
-                  <span className="text-slate-400">个</span>
-                  <span className="mx-0.5 text-slate-300">·</span>
-                  <span className="text-slate-500">在册 654 · 参与 569 · 参与率 87.0%</span>
+                {orgScopeMeta}
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-500">
+                  在册 654 · 参与 569 · 参与率 87.0%
                 </span>
               </div>
             </div>
@@ -1587,41 +1620,44 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
           {/* 人员考核明细榜 */}
           <section className={sectionClass}>
             <div className="flex flex-col gap-3 border-b border-slate-100 pb-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setPerspective('report')}
-                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all ${
-                    perspective === 'report' ? 'bg-[#1B5BD6] text-white shadow-sm' : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  <Send className="h-3.5 w-3.5 -rotate-12" />
-                  报送考核
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                      perspective === 'report' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPerspective('report')}
+                    className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all ${
+                      perspective === 'report' ? 'bg-[#1B5BD6] text-white shadow-sm' : 'text-slate-500 hover:text-slate-900'
                     }`}
                   >
-                    {visibleReporters.length}人
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPerspective('audit')}
-                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all ${
-                    perspective === 'audit' ? 'bg-[#08B889] text-white shadow-sm' : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  审核考核
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                      perspective === 'audit' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+                    <Send className="h-3.5 w-3.5 -rotate-12" />
+                    报送考核
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                        perspective === 'report' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+                      }`}
+                    >
+                      {visibleReporters.length}人
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPerspective('audit')}
+                    className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all ${
+                      perspective === 'audit' ? 'bg-[#08B889] text-white shadow-sm' : 'text-slate-500 hover:text-slate-900'
                     }`}
                   >
-                    {visibleAuditors.length}人
-                  </span>
-                </button>
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    审核考核
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                        perspective === 'audit' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+                      }`}
+                    >
+                      {visibleAuditors.length}人
+                    </span>
+                  </button>
+                </div>
+                {orgScopeMeta}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <MultiFilterSelect

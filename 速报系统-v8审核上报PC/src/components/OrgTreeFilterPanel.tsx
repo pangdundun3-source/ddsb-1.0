@@ -130,7 +130,7 @@ export const OrgTreeFilterPanel: React.FC<OrgTreeFilterPanelProps> = ({
       </div>
 
       <div className="px-3 py-2 border-t border-slate-100 text-[10px] text-slate-400">
-        仅本节点及下级；点选后点「查询」生效
+        仅本节点及下级；点选后右侧统计即时更新
       </div>
     </aside>
   );

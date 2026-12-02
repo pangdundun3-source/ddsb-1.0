@@ -4,6 +4,7 @@ import {
   Clock,
   Download,
   FileText,
+  Globe2,
   RefreshCw,
   RotateCcw,
   Search,
@@ -26,7 +27,7 @@ import { jsPDF } from 'jspdf';
 import { PageId } from '../types';
 import { DateRangeField } from '../components/DateRangeField';
 import { OrgTreeFilterPanel } from '../components/OrgTreeFilterPanel';
-import { getOrgById, INITIAL_ORG_NODES } from '../data/userOrgShared';
+import { getOrgById, getOrgChildrenOf, INITIAL_ORG_NODES } from '../data/userOrgShared';
 
 interface StatisticsReferenceProps {
   onNavigate?: (page: PageId) => void;
@@ -1022,10 +1023,11 @@ const PanelTitle: React.FC<{
   icon: React.ReactNode;
   title: string;
   badge?: string;
+  meta?: React.ReactNode;
   right?: React.ReactNode;
-}> = ({ icon, title, badge, right }) => (
+}> = ({ icon, title, badge, meta, right }) => (
   <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-blue-700">
         {icon}
       </span>
@@ -1035,6 +1037,7 @@ const PanelTitle: React.FC<{
           {badge}
         </span>
       )}
+      {meta}
     </div>
     {right}
   </div>
@@ -1282,7 +1285,25 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
   const auditorCount = scopeFactor < 1 ? Math.max(4, Math.round(168 * scopeFactor)) : 168;
   const orgScopeLabel = selectedOrg
     ? getOrgById(INITIAL_ORG_NODES, selectedOrg)?.name || '指定组织节点'
-    : '台中市网信办';
+    : '全域';
+  /** 仅全域展示一级组织数量；选中后只显示组织名 */
+  const topLevelOrgCount = getOrgChildrenOf(INITIAL_ORG_NODES, null).length;
+  const orgScopeMeta = (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600">
+      <Globe2 className="h-3.5 w-3.5 shrink-0 text-[#1D58C9]" />
+      <span className="min-w-0 truncate font-semibold text-slate-800" title={orgScopeLabel}>
+        {orgScopeLabel}
+      </span>
+      {!selectedOrg && (
+        <>
+          <span className="shrink-0 text-slate-400">·</span>
+          <span className="shrink-0 text-slate-500">统计组织</span>
+          <strong className="shrink-0 font-mono text-sm font-bold text-[#1D58C9]">{topLevelOrgCount}</strong>
+          <span className="shrink-0 text-slate-400">个</span>
+        </>
+      )}
+    </span>
+  );
   const periodPresetLabel =
     rangePreset === 'custom'
       ? `${PERIOD_LABELS[period]}（${startDate.replaceAll('/', '-')}~${endDate.replaceAll('/', '-')}）`
@@ -1346,6 +1367,7 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
       ['统计管理导出'],
       ['统计周期', periodPresetLabel],
       ['组织范围', orgScopeLabel],
+      ...(selectedOrg ? [] : [['统计组织节点数', `${topLevelOrgCount} 个`]]),
       [],
       ['一、指标趋势明细'],
       [
@@ -1426,7 +1448,9 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
         [
           { text: '统计管理图表', size: 14, weight: '700' },
           {
-            text: `统计周期：${periodPresetLabel}  |  组织范围：${orgScopeLabel}`,
+            text: selectedOrg
+              ? `统计周期：${periodPresetLabel}  |  组织范围：${orgScopeLabel}`
+              : `统计周期：${periodPresetLabel}  |  组织范围：${orgScopeLabel}（${topLevelOrgCount} 个节点）`,
             size: 10,
             color: '#64748b',
             weight: '400',
@@ -1697,8 +1721,12 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
       <OrgTreeFilterPanel
         value={draft.selectedOrg}
-        onChange={(orgId) => setDraft((prev) => ({ ...prev, selectedOrg: orgId }))}
-        rootOrgName="台中市网信办"
+        onChange={(orgId) => {
+          setDraft((prev) => ({ ...prev, selectedOrg: orgId }));
+          setApplied((prev) => ({ ...prev, selectedOrg: orgId }));
+          setStatsUpdatedAt(formatStatsClock());
+        }}
+        footerHint="默认展示一级组织节点；点选后右侧统计即时更新，再点可选中项可取消"
         className="xl:self-stretch"
       />
       <div ref={chartsExportRef} className="min-w-0 flex-1 space-y-4">
@@ -1706,6 +1734,7 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
           <PanelTitle
             icon={<TrendingUp className="h-3.5 w-3.5" />}
             title="指标趋势图"
+            meta={orgScopeMeta}
           />
 
           <div className="flex flex-wrap gap-1.5 py-3">

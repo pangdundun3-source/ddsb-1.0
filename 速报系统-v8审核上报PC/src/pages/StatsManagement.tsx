@@ -4,6 +4,7 @@ import {
   Clock,
   Download,
   FileText,
+  Globe2,
   PieChart as PieChartIcon,
   RefreshCw,
   RotateCcw,
@@ -358,6 +359,21 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
 
   const factor = scaleByNode(applied.orgNodeId || homeOrg.id);
 
+  const orgScopeLabel = applied.orgNodeId
+    ? getOrgById(scopedOrgNodes, applied.orgNodeId)?.name ||
+      getOrgById(INITIAL_ORG_NODES, applied.orgNodeId)?.name ||
+      '指定组织节点'
+    : homeOrg.name;
+  /** 审核上报PC：只展示当前组织名，不展示统计数量 */
+  const orgScopeMeta = (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600">
+      <Globe2 className="h-3.5 w-3.5 shrink-0 text-[#1D58C9]" />
+      <span className="min-w-0 truncate font-semibold text-slate-800" title={orgScopeLabel}>
+        {orgScopeLabel}
+      </span>
+    </span>
+  );
+
   const liveBoost = useMemo(() => {
     const scopeRootId = applied.orgNodeId || homeOrg.id;
     const orgReports = reports.filter((r) => {
@@ -590,7 +606,11 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
       <OrgTreeFilterPanel
         value={draft.orgNodeId}
-        onChange={(orgId) => setDraft((prev) => ({ ...prev, orgNodeId: orgId }))}
+        onChange={(orgId) => {
+          setDraft((prev) => ({ ...prev, orgNodeId: orgId }));
+          setApplied((prev) => ({ ...prev, orgNodeId: orgId }));
+          setStatsUpdatedAt(formatStatsClock());
+        }}
         orgNodes={scopedOrgNodes}
         className="xl:self-stretch"
       />
@@ -598,11 +618,12 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
       {/* 指标趋势图 */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-5">
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-50 text-blue-700">
               <TrendingUp className="h-3.5 w-3.5" />
             </span>
             <h2 className="truncate text-sm font-bold text-slate-900">指标趋势图</h2>
+            {orgScopeMeta}
           </div>
         </div>
 
