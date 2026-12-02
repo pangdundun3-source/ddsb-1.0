@@ -260,9 +260,14 @@ export const MessageCenter: React.FC<MessageCenterProps> = ({
                             {item.title}
                           </span>
                         </span>
-                        <span className="mt-1 flex items-center gap-2 min-w-0 text-xs">
+                        <span className="mt-1 flex items-start gap-2 min-w-0 text-xs">
                           <span
-                            className={`truncate ${
+                            className={`min-w-0 ${
+                              item.type === 'result' &&
+                              (item.resultKind === 'adopted' || item.resultKind === 'rejected')
+                                ? 'line-clamp-3 whitespace-normal'
+                                : 'truncate'
+                            } ${
                               (item.contentHighlight || item.resultKind === 'rejected') && item.isUnread
                                 ? 'text-[#DC2626] font-medium'
                                 : 'text-slate-500'

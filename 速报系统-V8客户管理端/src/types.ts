@@ -144,6 +144,8 @@ export interface ReportItem {
   occurAddress?: string; // 发生地址
   rejectReason?: string; // 驳回原因
   rejectDetail?: string; // 详细驳回意见
+  /** 审核通过评语（可选） */
+  passComment?: string;
   matchUrl?: string;
   detailContent?: {
     summary: string;
@@ -177,6 +179,8 @@ export interface AuditRecordItem {
   score?: number;
   rejectReason?: string;
   rejectDetail?: string;
+  /** 审核通过评语（可选） */
+  passComment?: string;
   identificationStatus?: IdentificationStatus;
 }
 

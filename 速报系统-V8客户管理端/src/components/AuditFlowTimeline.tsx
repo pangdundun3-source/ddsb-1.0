@@ -18,7 +18,12 @@ interface FlowCard {
   state: FlowCardState;
   score?: number | string;
   note?: string;
+  /** 终审通过评语（展示在评分下方） */
+  passComment?: string;
 }
+
+const DEMO_PASS_COMMENT =
+  '您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！';
 
 interface FlowStep {
   title: string;
@@ -230,7 +235,8 @@ const buildApprovedTimeline = (
         operator: `赵宁 · 市网信办终审组 · ${t8}`,
         statusText: '已通过',
         state: 'completed',
-        score
+        score,
+        passComment: (report.passComment || '').trim() || DEMO_PASS_COMMENT
       }]
     },
     {
@@ -428,6 +434,7 @@ export const AuditFlowTimeline: React.FC<AuditFlowTimelineProps> = ({
                     isPendingLike && card.state !== 'rejected' && card.state !== 'completed' ? 'pending' : 'done';
                   const hasComplexNote = card.note && card.state !== 'completed';
                   const hasScore = card.score !== undefined;
+                  const hasPassComment = Boolean(card.passComment);
                   const statusClass =
                     card.state === 'completed'
                       ? 'text-emerald-600'
@@ -437,7 +444,7 @@ export const AuditFlowTimeline: React.FC<AuditFlowTimelineProps> = ({
                           ? 'text-rose-600'
                           : 'text-gray-400 font-normal';
 
-                  if (!hasComplexNote && !hasScore) {
+                  if (!hasComplexNote && !hasScore && !hasPassComment) {
                     return (
                       <div
                         key={`${card.operator}-${cardIndex}`}
@@ -474,6 +481,11 @@ export const AuditFlowTimeline: React.FC<AuditFlowTimelineProps> = ({
                       {card.score !== undefined && (
                         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 font-mono font-bold text-emerald-700">
                           评分：{card.score}分
+                        </div>
+                      )}
+                      {card.passComment && (
+                        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs leading-relaxed text-slate-600 whitespace-pre-wrap break-words">
+                          {card.passComment}
                         </div>
                       )}
                     </div>

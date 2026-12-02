@@ -168,10 +168,12 @@ export const approveReport = (
   report: ReportItem,
   score?: number,
   now = getNowText(),
-  manualIdentification?: any
+  manualIdentification?: any,
+  passComment?: string
 ): ReportItem => {
   const finalAudit = isFinalAuditStage(report);
   const appliedScore = score !== undefined ? score : undefined;
+  const comment = (passComment || '').trim().slice(0, 100);
 
   // 终审采纳流程完成后，无需人工介入，系统自动转换为正式标识“首发”或“重复”并入库归档
   let finalIdentStatus = report.identificationStatus;
@@ -190,15 +192,16 @@ export const approveReport = (
     }
   }
 
+  const baseNote = finalAudit
+    ? `终审通过，流程结束并已采纳${appliedScore !== undefined ? `（评分: ${appliedScore}分）` : ''}。`
+    : `审核通过，进入下一审核节点${appliedScore !== undefined ? `（评分: ${appliedScore}分）` : ''}。`;
   const approveNode: TimelineNode = {
     title: '审核处理',
     operator: '王主任·市委宣传部舆情科',
     time: now,
     status: 'completed',
     ...(appliedScore !== undefined ? { score: appliedScore } : {}),
-    note: finalAudit
-      ? `终审通过，流程结束并已采纳${appliedScore !== undefined ? `（评分: ${appliedScore}分）` : ''}。`
-      : `审核通过，进入下一审核节点${appliedScore !== undefined ? `（评分: ${appliedScore}分）` : ''}。`
+    note: comment ? `${baseNote} 评语：${comment}` : baseNote
   };
 
   return appendTimeline(
@@ -208,7 +211,8 @@ export const approveReport = (
       score: appliedScore !== undefined ? appliedScore : (report.score || '--'),
       auditor: '王主任',
       auditTime: now,
-      identificationStatus: finalIdentStatus
+      identificationStatus: finalIdentStatus,
+      ...(comment ? { passComment: comment } : { passComment: undefined })
     },
     [
       approveNode,
@@ -290,7 +294,8 @@ export const createAuditRecord = (
   now: string,
   score?: number,
   reason?: string,
-  detail?: string
+  detail?: string,
+  passComment?: string
 ): AuditRecordItem => {
   const isDuplicate =
     report.identificationStatus === '疑似重复' ||
@@ -298,6 +303,7 @@ export const createAuditRecord = (
     report.identificationStatus === '重复报送' ||
     reason?.includes('重复');
   const finalIdentStatus = isDuplicate ? '重复' : '首发';
+  const comment = (passComment || '').trim().slice(0, 100);
 
   return {
     id: Date.now(),
@@ -312,6 +318,7 @@ export const createAuditRecord = (
     ...(score !== undefined && isFinalAuditStage(report) ? { score } : {}),
     ...(reason ? { rejectReason: reason } : {}),
     ...(detail ? { rejectDetail: detail } : {}),
+    ...(comment ? { passComment: comment } : {}),
     identificationStatus: finalIdentStatus
   };
 };

@@ -26,6 +26,8 @@ interface AuditActionBatchPanelProps {
   setRejectReason: (reason: string) => void;
   rejectDetail: string;
   setRejectDetail: (detail: string) => void;
+  passComment?: string;
+  setPassComment?: (comment: string) => void;
   onInspectReport: (report: ReportItem) => void;
 }
 
@@ -51,6 +53,8 @@ export const AuditActionBatchPanel: React.FC<AuditActionBatchPanelProps> = ({
   setRejectReason,
   rejectDetail,
   setRejectDetail,
+  passComment,
+  setPassComment,
   onInspectReport,
 }) => {
   return (
@@ -84,6 +88,8 @@ export const AuditActionBatchPanel: React.FC<AuditActionBatchPanelProps> = ({
         setRejectReason={setRejectReason}
         rejectDetail={rejectDetail}
         setRejectDetail={setRejectDetail}
+        passComment={passComment}
+        setPassComment={setPassComment}
         handleSubmitAudit={handleSubmitAudit}
       />
     </div>

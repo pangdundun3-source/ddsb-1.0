@@ -40,7 +40,16 @@ interface ReportAuditProps {
   allReports?: ReportItem[];
   initialTab?: '待审核' | '已驳回';
   onSelectAudit: (report: ReportItem) => void;
-  onApproveAudit?: (id: number, score?: number, isBatch?: boolean) => void;
+  onApproveAudit?: (
+    id: number,
+    score?: number,
+    isBatch?: boolean,
+    manualIdentification?: '首发' | '重复',
+    batchIds?: number[],
+    scoreMap?: Record<number, number>,
+    identMap?: Record<number, '首发' | '重复'>,
+    passComment?: string
+  ) => void;
   onRejectAudit?: (id: number, reason: string, detail: string) => void;
   onBatchApprove?: (ids: number[], score?: number) => void;
   onBatchReject?: (ids: number[], reason: string, detail: string) => void;
@@ -74,6 +83,7 @@ export const ReportAudit: React.FC<ReportAuditProps> = ({
   const [quickAuditItem, setQuickAuditItem] = useState<ReportItem | null>(null);
   const [quickAuditMode, setQuickAuditMode] = useState<'pass' | 'reject'>('pass');
   const [quickScore, setQuickScore] = useState(5);
+  const [quickPassComment, setQuickPassComment] = useState('');
   const [quickRejectReason, setQuickRejectReason] = useState('');
   const [quickRejectDetail, setQuickRejectDetail] = useState('');
 
@@ -222,7 +232,12 @@ export const ReportAudit: React.FC<ReportAuditProps> = ({
         onApproveAudit(
           quickAuditItem.id,
           isFinalAuditStage(quickAuditItem) ? quickScore : undefined,
-          false
+          false,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          quickPassComment.trim().slice(0, 100) || undefined
         );
       }
     } else {
@@ -230,6 +245,7 @@ export const ReportAudit: React.FC<ReportAuditProps> = ({
       const detail = buildRejectDetail(quickRejectReason, quickRejectDetail);
       if (onRejectAudit) onRejectAudit(quickAuditItem.id, quickRejectReason, detail);
     }
+    setQuickPassComment('');
     setQuickAuditItem(null);
   };
 
@@ -643,6 +659,20 @@ export const ReportAudit: React.FC<ReportAuditProps> = ({
                     当前为前置审核，通过后进入下一审核节点。
                   </p>
                 )}
+                <div className="rounded-lg border border-gray-300 bg-white overflow-hidden focus-within:border-emerald-500">
+                  <textarea
+                    rows={2}
+                    value={quickPassComment}
+                    maxLength={100}
+                    onChange={(e) => setQuickPassComment(e.target.value.slice(0, 100))}
+                    placeholder="请输入评语"
+                    aria-label="审核评语"
+                    className="w-full px-3 pt-2 pb-1 border-0 bg-transparent text-xs text-slate-700 outline-none resize-none placeholder:text-slate-400"
+                  />
+                  <div className="px-3 pb-1.5 text-right text-[10px] tabular-nums text-slate-400 leading-none">
+                    {quickPassComment.length}/100
+                  </div>
+                </div>
               </div>
             ) : (
               <div className="space-y-2 text-xs">

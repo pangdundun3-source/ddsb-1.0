@@ -18,6 +18,9 @@ interface AuditDecisionConsoleProps {
   /** 仅补充说明（不含锁定类型前缀） */
   rejectDetail: string;
   setRejectDetail: (detail: string) => void;
+  /** 审核通过评语（可选） */
+  passComment?: string;
+  setPassComment?: (comment: string) => void;
   handleSubmitAudit: () => void;
   selectedScore?: number;
   handleSetScore?: (reportId: number, score: number) => void;
@@ -40,6 +43,8 @@ export const AuditDecisionConsole: React.FC<AuditDecisionConsoleProps> = ({
   setRejectReason,
   rejectDetail,
   setRejectDetail,
+  passComment = '',
+  setPassComment,
   handleSubmitAudit,
   selectedScore = 5,
   handleSetScore,
@@ -134,7 +139,25 @@ export const AuditDecisionConsole: React.FC<AuditDecisionConsoleProps> = ({
           )}
         </div>
 
-        {auditMode === 'pass' && passExtra}
+        {auditMode === 'pass' && (
+          <div className="space-y-2.5 pt-1">
+            {passExtra}
+            <div className="rounded-lg border border-slate-300 bg-white shadow-2xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all overflow-hidden">
+              <textarea
+                rows={2}
+                value={passComment}
+                maxLength={100}
+                onChange={(e) => setPassComment?.(e.target.value.slice(0, 100))}
+                placeholder="请输入评语"
+                aria-label="审核评语"
+                className="w-full px-3 pt-2 pb-1 border-0 bg-transparent text-xs text-slate-700 outline-none resize-none placeholder:text-slate-400"
+              />
+              <div className="px-3 pb-1.5 text-right text-[10px] tabular-nums text-slate-400 leading-none">
+                {passComment.length}/100
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* 驳回模式：类型只读前缀 + 可编辑补充 + 底部标签 */}
         {auditMode === 'reject' && (

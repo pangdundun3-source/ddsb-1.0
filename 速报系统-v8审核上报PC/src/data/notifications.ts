@@ -150,7 +150,8 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     id: 'notif-u4',
     type: 'result',
     title: '智慧停车 App 升级引发市民集中反馈',
-    content: '已采纳，评分 95 分',
+    content:
+      '已采纳，评分 95 分。您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！',
     time: '2026-11-09 14:08',
     isUnread: true,
     originLabel: '首发',
@@ -220,7 +221,8 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     id: 'notif-r3',
     type: 'result',
     title: '全市防汛排涝工作舆情监测快报',
-    content: '已采纳，评分 90 分',
+    content:
+      '已采纳，评分 90 分。您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！',
     time: '2026-11-05 17:30',
     isUnread: false,
     readAt: '2026-11-05 18:02',
@@ -267,7 +269,8 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     id: 'notif-r7',
     type: 'result',
     title: '台中市秋季旅游推广媒体传播分析',
-    content: '已采纳，评分 88 分',
+    content:
+      '已采纳，评分 88 分。您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！',
     time: '2026-06-22 16:40',
     isUnread: false,
     readAt: '2026-06-22 17:05',

@@ -59,7 +59,8 @@ interface AuditDetailProps {
     manualIdentification?: '首发' | '重复',
     batchIds?: number[],
     scoreMap?: Record<number, number>,
-    identMap?: Record<number, '首发' | '重复'>
+    identMap?: Record<number, '首发' | '重复'>,
+    passComment?: string
   ) => void;
   onReject: (id: number, reason: string, detail: string) => void;
   onNavigate: (page: PageId) => void;
@@ -90,6 +91,8 @@ export const AuditDetail: React.FC<AuditDetailProps> = ({
   const [rejectReason, setRejectReason] = useState('');
   /** 仅补充说明；提交时与类型模板拼接 */
   const [rejectDetail, setRejectDetail] = useState('');
+  /** 审核通过评语（可选） */
+  const [passComment, setPassComment] = useState('');
   const [copySuccess, setCopySuccess] = useState(false);
   const [previewAttachment, setPreviewAttachment] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<'detail' | 'timeline'>('detail');
@@ -409,7 +412,8 @@ export const AuditDetail: React.FC<AuditDetailProps> = ({
         identMap[report.id] ?? manualIdent,
         allApproveIds,
         scoreMap,
-        identMap
+        identMap,
+        passComment.trim().slice(0, 100) || undefined
       );
     } else {
       if (!rejectReason) return;
@@ -595,6 +599,8 @@ export const AuditDetail: React.FC<AuditDetailProps> = ({
             setRejectReason={setRejectReason}
             rejectDetail={rejectDetail}
             setRejectDetail={setRejectDetail}
+            passComment={passComment}
+            setPassComment={setPassComment}
             handleSubmitAudit={handleSubmitAudit}
             selectedScore={selectedScore}
             handleSetScore={handleSetScore}
@@ -735,6 +741,11 @@ export const AuditDetail: React.FC<AuditDetailProps> = ({
                 <div className="text-xs text-gray-500 truncate mt-0.5">
                   审核人：{report.auditor || '李审核'} &nbsp;|&nbsp; 审核机构：{report.auditOrg || '台中市网信办'} &nbsp;|&nbsp; 审核时间：{report.auditTime || '2023-10-24 15:00'}
                 </div>
+                {!isRejected && report.passComment && (
+                  <div className="text-xs text-slate-600 mt-1 line-clamp-2" title={report.passComment}>
+                    评语：{report.passComment}
+                  </div>
+                )}
               </div>
             </div>
 

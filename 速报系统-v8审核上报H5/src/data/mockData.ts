@@ -836,7 +836,8 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     id: 'notif_result_adopted_001',
     type: '结果通知',
     title: '智慧停车 App 升级引发市民集中反馈',
-    content: '已采纳，评分 95 分',
+    content:
+      '已采纳，评分 95 分。您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！',
     time: '2026-11-09 14:08',
     isRead: false,
     relatedReportId: 'rep_005',
@@ -888,7 +889,8 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     id: 'notif_result_adopted_002',
     type: '结果通知',
     title: '全市防汛排涝工作舆情监测快报',
-    content: '已采纳，评分 90 分',
+    content:
+      '已采纳，评分 90 分。您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！',
     time: '2026-11-07 17:30',
     isRead: true,
     readAt: '2026-11-07 18:02',

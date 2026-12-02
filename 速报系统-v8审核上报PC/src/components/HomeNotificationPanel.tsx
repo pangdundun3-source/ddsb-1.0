@@ -117,9 +117,14 @@ export const HomeNotificationPanel: React.FC<HomeNotificationPanelProps> = ({
                         {item.title}
                       </span>
                     </div>
-                    <div className="mt-1 flex items-center gap-2 text-xs min-w-0">
+                    <div className="mt-1 flex items-start gap-2 text-xs min-w-0">
                       <span
-                        className={`truncate min-w-0 ${
+                        className={`min-w-0 ${
+                          item.type === 'result' &&
+                          (item.resultKind === 'adopted' || item.resultKind === 'rejected')
+                            ? 'line-clamp-3 whitespace-normal'
+                            : 'truncate'
+                        } ${
                           item.contentHighlight || item.resultKind === 'rejected'
                             ? 'text-[#DC2626] font-medium'
                             : 'text-slate-500'

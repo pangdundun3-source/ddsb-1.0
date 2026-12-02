@@ -443,11 +443,13 @@ export const useAppViewModel = () => {
     manualIdentification?: any,
     batchIds?: number[],
     scoreMap?: Record<number, number>,
-    identMap?: Record<number, '首发' | '重复'>
+    identMap?: Record<number, '首发' | '重复'>,
+    passComment?: string
   ) => {
     const target = reports.find((report) => report.id === id);
     if (!target) return;
     const now = getNowText();
+    const comment = (passComment || '').trim();
 
     if (isBatch) {
       const targetIds =
@@ -471,7 +473,7 @@ export const useAppViewModel = () => {
       targets.forEach((report) => {
         const itemScore = scoreMap?.[report.id] ?? score;
         const itemIdent = identMap?.[report.id] ?? manualIdentification;
-        const updated = approveReport(report, itemScore, now, itemIdent);
+        const updated = approveReport(report, itemScore, now, itemIdent, comment || undefined);
         updatedMap.set(report.id, updated);
       });
 
@@ -489,7 +491,7 @@ export const useAppViewModel = () => {
       const newRecords = targets.map((report, idx) => {
         const itemScore = scoreMap?.[report.id] ?? score;
         return {
-          ...createAuditRecord(report, '已通过', now, itemScore),
+          ...createAuditRecord(report, '已通过', now, itemScore, undefined, undefined, comment || undefined),
           id: Date.now() + idx
         };
       });
@@ -500,7 +502,7 @@ export const useAppViewModel = () => {
         const itemIdent = identMap?.[report.id] ?? manualIdentification;
         return createOperationLog(
           '批量审核速报',
-          `批量审核通过了速报《${report.title}》（认定: ${itemIdent || '已确认'}）${itemScore !== undefined ? `，给予独立打分: ${itemScore}分` : ''}`,
+          `批量审核通过了速报《${report.title}》（认定: ${itemIdent || '已确认'}）${itemScore !== undefined ? `，给予独立打分: ${itemScore}分` : ''}${comment ? `，评语：${comment}` : ''}`,
           now
         );
       });
@@ -511,7 +513,7 @@ export const useAppViewModel = () => {
     } else {
       const itemScore = scoreMap?.[id] ?? score;
       const itemIdent = identMap?.[id] ?? manualIdentification;
-      const updated = approveReport(target, itemScore, now, itemIdent);
+      const updated = approveReport(target, itemScore, now, itemIdent, comment || undefined);
       setReports((previous) => previous.map((report) => (report.id === id ? updated : report)));
       if (selectedAudit?.id === id) setSelectedAudit(updated);
       if (selectedReport?.id === id) setSelectedReport(updated);
@@ -525,7 +527,10 @@ export const useAppViewModel = () => {
           updated,
           '已通过',
           now,
-          itemScore !== undefined ? itemScore : undefined
+          itemScore !== undefined ? itemScore : undefined,
+          undefined,
+          undefined,
+          comment || undefined
         ),
         ...previous
       ]);
@@ -534,7 +539,7 @@ export const useAppViewModel = () => {
           '审核速报',
           `审核通过了速报《${target.title}》（认定: ${itemIdent || '已确认'}）${
             itemScore !== undefined ? `，给予 ${itemScore} 分` : ''
-          }`,
+          }${comment ? `，评语：${comment}` : ''}`,
           now
         ),
         ...previous

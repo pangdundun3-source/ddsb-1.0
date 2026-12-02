@@ -372,6 +372,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   const nodeRejected = report.status === 'rejected';
   const nodeAuditorText = '王主任 · 市委宣传部舆情科';
 
+  const DEMO_PASS_COMMENT =
+    '您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！';
+  const finalPassComment = (report.auditRemarks || '').trim() || DEMO_PASS_COMMENT;
+
   type FlowNodeItem = {
     title: string;
     actor: string;
@@ -381,6 +385,8 @@ export const DetailModal: React.FC<DetailModalProps> = ({
     time?: string;
     rejectReason?: string;
     scoreText?: string;
+    /** 终审通过评语（展示在评分下方，无标题） */
+    passComment?: string;
     records?: Array<{
       label: string;
       actor: string;
@@ -390,6 +396,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
       state?: string;
       reason?: string;
       scoreText?: string;
+      passComment?: string;
     }>;
   };
 
@@ -483,6 +490,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
         state: 'done',
         time: t8,
         scoreText: `评分：${finalReviewScore}分`,
+        passComment: finalPassComment,
       },
       {
         title: '结束',
@@ -585,6 +593,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
         state: 'done',
         time: report.updateTime,
         scoreText: `评分：${finalReviewScore}分`,
+        passComment: finalPassComment,
       },
       {
         title: '结束',
@@ -1099,6 +1108,11 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                                 <span className="font-bold">{record.scoreText}</span>
                               </div>
                             )}
+                            {record.passComment && (
+                              <div className="rounded-lg border border-slate-200 bg-white p-2 text-[10px] leading-relaxed text-slate-600 whitespace-pre-wrap break-words">
+                                {record.passComment}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -1133,6 +1147,11 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                           {node.scoreText && (
                             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2 text-[11px] leading-relaxed text-emerald-700">
                               <span className="font-bold">{node.scoreText}</span>
+                            </div>
+                          )}
+                          {node.passComment && (
+                            <div className="rounded-xl border border-slate-200 bg-white p-2 text-[11px] leading-relaxed text-slate-600 whitespace-pre-wrap break-words">
+                              {node.passComment}
                             </div>
                           )}
                         </div>

@@ -18,7 +18,8 @@ interface HomeProps {
     manualIdentification?: '首发' | '重复',
     batchIds?: number[],
     scoreMap?: Record<number, number>,
-    identMap?: Record<number, '首发' | '重复'>
+    identMap?: Record<number, '首发' | '重复'>,
+    passComment?: string
   ) => void;
   onRejectAudit?: (id: number, reason: string, detail: string) => void;
   currentUser?: string;
@@ -599,7 +600,7 @@ export const Home: React.FC<HomeProps> = ({
           allReports={reports}
           onNavigate={onNavigate}
           onClose={() => setDrawerAuditReport(null)}
-          onApprove={(id, score, isBatch, manualIdentification, batchIds, scoreMap, identMap) => {
+          onApprove={(id, score, isBatch, manualIdentification, batchIds, scoreMap, identMap, passComment) => {
             onApproveAudit?.(
               id,
               score,
@@ -607,7 +608,8 @@ export const Home: React.FC<HomeProps> = ({
               manualIdentification,
               batchIds,
               scoreMap,
-              identMap
+              identMap,
+              passComment
             );
             setDrawerAuditReport(null);
           }}

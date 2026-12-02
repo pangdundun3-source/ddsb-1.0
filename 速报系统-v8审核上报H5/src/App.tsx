@@ -306,7 +306,14 @@ export default function App() {
         id: `notif_${Date.now()}`,
         type: '结果通知',
         title: target.title,
-        content: `已采纳${score != null || target.score != null ? `，评分 ${score ?? target.score} 分` : ''}`,
+        content: (() => {
+          const scorePart =
+            score != null || target.score != null ? `，评分 ${score ?? target.score} 分` : '';
+          const remark =
+            (target.auditRemarks || '').trim() ||
+            '您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！';
+          return `已采纳${scorePart}。${remark}`;
+        })(),
         time: now,
         isRead: false,
         relatedReportId: target.id,
@@ -431,7 +438,10 @@ export default function App() {
       id: `notif_${Date.now()}`,
       type: '结果通知',
       title: `同地址速报已批量通过（${idsToApprove.length} 条）`,
-      content: score != null ? `已采纳，评分 ${score} 分` : '审核已通过，进入下一审核节点',
+      content:
+        score != null
+          ? `已采纳，评分 ${score} 分。您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！`
+          : '审核已通过，进入下一审核节点',
       time: new Date().toISOString().replace('T', ' ').substring(0, 16),
       isRead: false,
       resultKind: score != null ? 'adopted' : 'mid_pass',

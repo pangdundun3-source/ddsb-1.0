@@ -63,6 +63,16 @@ const resolveResultKind = (notif: AppNotification, relatedReport?: SpeedReport):
   return undefined;
 };
 
+const DEMO_PASS_COMMENT =
+  '您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！';
+
+const appendAdoptedPassComment = (base: string, relatedReport?: SpeedReport) => {
+  const remark = (relatedReport?.auditRemarks || DEMO_PASS_COMMENT).trim();
+  if (!remark) return base;
+  if (base.includes(remark)) return base;
+  return `${base.replace(/[。．.]*$/, '')}。${remark}`;
+};
+
 const defaultResultSummary = (kind: ResultKind | undefined, relatedReport?: SpeedReport, fallback = '') => {
   if (kind === 'rejected') {
     const reason = (relatedReport?.rejectReason || fallback || '信息不完整，需补充修改').replace(
@@ -73,7 +83,7 @@ const defaultResultSummary = (kind: ResultKind | undefined, relatedReport?: Spee
   }
   if (kind === 'adopted') {
     const scoreText = relatedReport?.score != null ? `，评分 ${relatedReport.score} 分` : '';
-    return `已采纳${scoreText}` || fallback;
+    return appendAdoptedPassComment(`已采纳${scoreText}` || fallback, relatedReport);
   }
   if (kind === 'transferred') {
     return `已转办至 ${relatedReport?.transferredDept || '相关职能部门'}`;
@@ -92,6 +102,8 @@ interface CardView {
   urgency?: AnnouncementUrgency;
   summary: string;
   summaryClass: string;
+  /** 结果通知（含已采纳评语）允许多行展示 */
+  summaryWrap?: boolean;
   timeoutTip?: string;
   actionText: string;
   actionClass: string;
@@ -126,9 +138,12 @@ const getCardView = (notif: AppNotification, relatedReport?: SpeedReport): CardV
 
   if (notif.type === '结果通知') {
     const kind = resolveResultKind(notif, relatedReport);
-    const summary = notif.content?.trim()
+    let summary = notif.content?.trim()
       ? notif.content
       : defaultResultSummary(kind, relatedReport, notif.content);
+    if (kind === 'adopted') {
+      summary = appendAdoptedPassComment(summary, relatedReport);
+    }
     const isReject = kind === 'rejected';
     return {
       badgeText: '结果通知',
@@ -137,6 +152,7 @@ const getCardView = (notif: AppNotification, relatedReport?: SpeedReport): CardV
       title: relatedReport?.title || notif.title,
       summary,
       summaryClass: isReject ? 'text-rose-600 font-medium' : 'text-slate-600',
+      summaryWrap: kind === 'adopted' || kind === 'rejected',
       actionText: '查看速报详情',
       actionClass: 'text-blue-600',
       unreadBorder: isReject ? 'border-rose-200' : 'border-emerald-200',
@@ -229,11 +245,11 @@ export const NotificationView: React.FC<NotificationViewProps> = ({
               )}
             </span>
           </span>
-          <span className="flex items-center gap-1.5 min-w-0 text-[11px] leading-relaxed">
+          <span className="flex items-start gap-1.5 min-w-0 text-[11px] leading-relaxed">
             <span
-              className={`truncate min-w-0 ${
-                notif.isRead ? 'text-slate-500' : view.summaryClass
-              }`}
+              className={`min-w-0 ${
+                view.summaryWrap ? 'line-clamp-3 whitespace-normal' : 'truncate'
+              } ${notif.isRead ? 'text-slate-500' : view.summaryClass}`}
             >
               {view.summary}
             </span>
