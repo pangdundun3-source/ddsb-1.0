@@ -126,11 +126,11 @@ export const OrgTreeFilterPanel: React.FC<OrgTreeFilterPanelProps> = ({
         )}
       </div>
 
-      {variant !== 'embedded' && (
+      {variant !== 'embedded' && footerHint ? (
         <div className="px-3 py-2 border-t border-slate-100 text-[10px] text-slate-400">
           {footerHint}
         </div>
-      )}
+      ) : null}
     </aside>
   );
 };

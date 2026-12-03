@@ -20,7 +20,6 @@ import {
   UsersRound,
   Zap,
 } from 'lucide-react';
-import { EvaluationProfileModal, ProfileDetailData } from '../components/EvaluationProfileModal';
 import { PaginationBar } from '../components/PaginationBar';
 import { DateRangeField } from '../components/DateRangeField';
 import { OrgTreeFilterPanel } from '../components/OrgTreeFilterPanel';
@@ -535,7 +534,6 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   const [toast, setToast] = useState<string | null>(null);
   const [statsUpdatedAt, setStatsUpdatedAt] = useState(() => formatStatsClock());
   const [refreshingStats, setRefreshingStats] = useState(false);
-  const [selectedProfile, setSelectedProfile] = useState<ProfileDetailData | null>(null);
 
   useEffect(() => {
     const next = buildEvalHash(tab, perspective);
@@ -721,139 +719,6 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   const pageStart = (personPage - 1) * personPageSize;
   const pagedReporters = visibleReporters.slice(pageStart, pageStart + personPageSize);
   const pagedAuditors = visibleAuditors.slice(pageStart, pageStart + personPageSize);
-
-  const openOrgLikeProfile = (row: OrgRecord, kind: 'org' | 'group') => {
-    const isGroup = kind === 'group';
-    setSelectedProfile({
-      id: `${kind}-${row.rank}`,
-      name: row.name,
-      type: 'org',
-      subTitle: row.type,
-      rank: row.rank,
-      totalScore: row.score,
-      grade: row.grade,
-      stats: [
-        {
-          label: isGroup ? '群组成员数' : '在册总人数',
-          value: `${row.staff} 人`,
-          subLabel: `上报 ${row.reporters} / 审核 ${row.auditors}`,
-        },
-        { label: '累计采纳量', value: `${row.adopted.toLocaleString()} 件`, subLabel: `重复 ${row.repeatCount.toLocaleString()} / 首发 ${row.firstCount.toLocaleString()} / 其他 ${row.otherCount.toLocaleString()}`, isHighlight: true },
-        { label: '累计报送量', value: `${row.total.toLocaleString()} 件`, subLabel: `采纳 ${row.adopted.toLocaleString()} 件` },
-        { label: '首审直通率', value: `${row.directRate}%`, isHighlight: true },
-        { label: '平均审核耗时', value: `${row.avgTime} 分钟` },
-      ],
-      radarData: [
-        { subject: '报送活跃', value: 95, fullMark: 100 },
-        { subject: '采纳质量', value: 93, fullMark: 100 },
-        { subject: '一次通过', value: row.directRate, fullMark: 100 },
-        { subject: '响应时效', value: 94, fullMark: 100 },
-        { subject: '闭环成效', value: row.closedRate, fullMark: 100 },
-      ],
-      historyScores: [
-        { month: '4月', score: 88 },
-        { month: '5月', score: 90 },
-        { month: '6月', score: 92 },
-        { month: '7月', score: 95 },
-        { month: '8月', score: row.score },
-      ],
-      breakdown: [
-        { category: '报送质量', item: '首审直通达标', points: '+28.0', desc: '首审直通率处于全域领先梯队' },
-        { category: '报送贡献', item: '有效采纳加分', points: '+38.5', desc: '高质效完成周期内报送与采纳目标' },
-        { category: '响应时效', item: '流转时效达标', points: '+22.0', desc: '平均审核流转响应耗时优于基准' },
-        {
-          category: '综合表现',
-          item: isGroup ? '群组协同加分' : '组织协同加分',
-          points: '+10.0',
-          desc: isGroup ? '群组成员活跃度与协同闭环表现优异' : '人员在册活跃度与协同闭环表现优异',
-        },
-      ],
-      summaryEvaluation: `${row.name} 本考核周期综合考核表现${row.grade === '卓越' || row.grade === '优秀' ? '突出' : '稳定'}，位居全域${isGroup ? '群组' : ''}第 ${row.rank} 名，建议继续保持高质效上报与高效闭环机制。`,
-    });
-  };
-
-  const openOrgProfile = (row: OrgRecord) => openOrgLikeProfile(row, 'org');
-  const openGroupProfile = (row: OrgRecord) => openOrgLikeProfile(row, 'group');
-
-  const openReporterProfile = (row: Ranked<ReporterRow>) => {
-    setSelectedProfile({
-      id: row.id,
-      name: row.name,
-      type: 'reporter',
-      subTitle: row.org,
-      rank: row.rank,
-      totalScore: row.score,
-      grade: row.grade,
-      stats: [
-        { label: '累计报送量', value: `${row.total} 件`, subLabel: `日均 ${round1(row.total / EVAL_PERIOD_DAYS)} 件 · 采纳 ${row.adoptedCount} 件`, isHighlight: true },
-        { label: '累计采纳量', value: `${row.adoptedCount} 件`, subLabel: `重复 ${row.repeatCount} / 首发 ${row.firstCount} / 其他 ${row.otherCount}`, isHighlight: true },
-        { label: '首审直通率', value: `${row.directRate}%`, isHighlight: true },
-        { label: '整体采纳率', value: `${row.passRate}%` },
-        { label: '单条平均得分', value: `${row.avgScore} 分` },
-      ],
-      radarData: [
-        { subject: '报送活跃', value: Math.min(100, 60 + row.total), fullMark: 100 },
-        { subject: '采纳质量', value: row.passRate, fullMark: 100 },
-        { subject: '一次通过', value: row.directRate, fullMark: 100 },
-        { subject: '响应时效', value: 91, fullMark: 100 },
-        { subject: '闭环成效', value: 92, fullMark: 100 },
-      ],
-      historyScores: [
-        { month: '4月', score: round1(Math.max(78, row.avgScore - 6)) },
-        { month: '5月', score: round1(Math.max(80, row.avgScore - 4)) },
-        { month: '6月', score: round1(Math.max(82, row.avgScore - 2)) },
-        { month: '7月', score: round1(Math.max(84, row.avgScore - 1)) },
-        { month: '8月', score: row.avgScore },
-      ],
-      breakdown: [
-        { category: '报送质量', item: '首审直通激励', points: '+25.0', desc: '首审直通率达到考核要求' },
-        { category: '报送贡献', item: '有效采纳得分', points: '+40.0', desc: '完成周期内有效报送与采纳目标' },
-        { category: '响应时效', item: '高效响应奖励', points: '+24.5', desc: '平均响应耗时优于考核基准' },
-        { category: '综合表现', item: '综合绩效加分', points: '+9.0', desc: '人员活跃与业务闭环表现良好' },
-      ],
-      summaryEvaluation: `${row.name}（${row.org}）本考核周期考核等次为「${row.grade}」，全域报送考核排名第 ${row.rank} 名。`,
-    });
-  };
-
-  const openAuditorProfile = (row: Ranked<AuditorRow>) => {
-    setSelectedProfile({
-      id: row.id,
-      name: row.name,
-      type: 'auditor',
-      subTitle: row.org,
-      rank: row.rank,
-      totalScore: row.avgScore,
-      grade: row.grade,
-      stats: [
-        { label: '累计处理', value: `${row.totalAudited} 次`, subLabel: `通过处理 ${row.passedCount} / 驳回处理 ${row.rejectedCount}`, isHighlight: true },
-        { label: '审核处理率', value: `${row.auditProcessRate}%`, isHighlight: true },
-        { label: '人均负荷', value: `${row.perCapitaLoad} 次`, subLabel: '日均处理量' },
-        { label: '平均审核耗时', value: `${row.avgResponseMin} 分钟` },
-        { label: '单条平均得分', value: `${row.avgScore} 分` },
-      ],
-      radarData: [
-        { subject: '审核效率', value: row.auditProcessRate, fullMark: 100 },
-        { subject: '审核质量', value: row.avgScore, fullMark: 100 },
-        { subject: '审核完成', value: row.auditProcessRate, fullMark: 100 },
-        { subject: '响应时效', value: Math.max(60, round1(100 - row.avgResponseMin * 2)), fullMark: 100 },
-        { subject: '闭环成效', value: 92, fullMark: 100 },
-      ],
-      historyScores: [
-        { month: '4月', score: round1(row.avgScore - 4) },
-        { month: '5月', score: round1(row.avgScore - 3) },
-        { month: '6月', score: round1(row.avgScore - 2) },
-        { month: '7月', score: round1(row.avgScore - 1) },
-        { month: '8月', score: row.avgScore },
-      ],
-      breakdown: [
-        { category: '审核效率', item: '审核处理达标', points: '+32.0', desc: '周期内审核处理率达到考核要求' },
-        { category: '审核质量', item: '审核通过质量', points: '+36.0', desc: '审核结论准确，驳回意见清晰' },
-        { category: '响应时效', item: '快速审核响应', points: '+24.5', desc: '平均响应耗时优于审核基准' },
-        { category: '综合表现', item: '综合绩效加分', points: '+9.0', desc: '审核活跃与处理闭环表现良好' },
-      ],
-      summaryEvaluation: `${row.name}（${row.org}）本考核周期考核等次为「${row.grade}」，全域审核考核排名第 ${row.rank} 名。`,
-    });
-  };
 
   const evalTabs: { id: EvalTab; label: string; desc: string; icon: React.ReactNode }[] = [
     {
@@ -1233,7 +1098,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
           setAppliedOrgFilter(orgId);
           setStatsUpdatedAt(formatStatsClock());
         }}
-        footerHint="默认展示一级组织节点；点选后右侧考核即时更新，再点可选中项可取消"
+        footerHint=""
         className="xl:self-stretch"
       />
       <div className="min-w-0 flex-1 space-y-4">
@@ -1341,7 +1206,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                   {sortedOrgs.map((row, index) => {
                     const directCount = Math.round((row.total * row.directRate) / 100);
                     return (
-                    <tr key={row.name} onClick={() => openOrgProfile(row)} className="cursor-pointer transition hover:bg-blue-50/40">
+                    <tr key={row.name} className="transition hover:bg-slate-50/60">
                       <td className="px-3 py-3.5 text-center">
                         <div className="flex flex-col items-center justify-center">
                           <RankBadge rank={index + 1} />
@@ -1539,7 +1404,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                     const directCount = Math.round((row.total * row.directRate) / 100);
                     const { transferTotal, closedCount } = getTransferCounts(row);
                     return (
-                    <tr key={row.name} onClick={() => openGroupProfile(row)} className="cursor-pointer transition hover:bg-blue-50/40">
+                    <tr key={row.name} className="transition hover:bg-slate-50/60">
                       <td className="px-3 py-3.5 text-center">
                         <div className="flex flex-col items-center justify-center">
                           <RankBadge rank={index + 1} />
@@ -1720,7 +1585,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                       </tr>
                     ) : (
                       pagedReporters.map((row) => (
-                        <tr key={row.id} onClick={() => openReporterProfile(row)} className="cursor-pointer transition hover:bg-blue-50/40">
+                        <tr key={row.id} className="transition hover:bg-slate-50/60">
                           <td className="px-3 py-3.5 text-center">
                             <RankBadge rank={row.rank} />
                           </td>
@@ -1787,7 +1652,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                       </tr>
                     ) : (
                       pagedAuditors.map((row) => (
-                        <tr key={row.id} onClick={() => openAuditorProfile(row)} className="cursor-pointer transition hover:bg-emerald-50/30">
+                        <tr key={row.id} className="transition hover:bg-slate-50/60">
                           <td className="px-3 py-3.5 text-center">
                             <RankBadge rank={row.rank} />
                           </td>
@@ -1843,11 +1708,6 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       </div>
       </div>
 
-      <EvaluationProfileModal
-        data={selectedProfile}
-        onClose={() => setSelectedProfile(null)}
-        periodText={`${startDate} - ${endDate}`}
-      />
     </div>
   );
 };

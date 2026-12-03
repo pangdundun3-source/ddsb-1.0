@@ -128,10 +128,6 @@ export const OrgTreeFilterPanel: React.FC<OrgTreeFilterPanelProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto px-2 py-2">
         {treeRoots.map((node) => renderNode(node, 0))}
       </div>
-
-      <div className="px-3 py-2 border-t border-slate-100 text-[10px] text-slate-400">
-        仅本节点及下级；点选后右侧统计即时更新
-      </div>
     </aside>
   );
 };

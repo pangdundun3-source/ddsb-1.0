@@ -1726,7 +1726,7 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
           setApplied((prev) => ({ ...prev, selectedOrg: orgId }));
           setStatsUpdatedAt(formatStatsClock());
         }}
-        footerHint="默认展示一级组织节点；点选后右侧统计即时更新，再点可选中项可取消"
+        footerHint=""
         className="xl:self-stretch"
       />
       <div ref={chartsExportRef} className="min-w-0 flex-1 space-y-4">
