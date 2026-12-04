@@ -16,6 +16,8 @@ interface AuditViewProps {
   onBatchReject?: (ids: string[], reason: string) => void;
   onResetDemoData?: () => void;
   showAllStatuses?: boolean;
+  /** 内部审核员列表待审入口显示「审核」；外部保持「详情」 */
+  preferAuditCta?: boolean;
   onToast?: (msg: string) => void;
 }
 
@@ -39,6 +41,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
   onSelectReport,
   onResetDemoData,
   showAllStatuses = false,
+  preferAuditCta = false,
 }) => {
   const [activeFilter, setActiveFilter] = useState<'pending' | 'completed' | 'rejected'>('pending');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -339,7 +342,8 @@ export const AuditView: React.FC<AuditViewProps> = ({
                   <span className="font-mono font-medium text-slate-700 shrink-0">{report.createTime}</span>
                 </div>
                 <span className="shrink-0 text-blue-600 font-medium flex items-center text-[10px] whitespace-nowrap">
-                  详情 <ArrowRight className="w-3 h-3 ml-0.5" />
+                  {preferAuditCta && report.status === 'pending_audit' ? '审核' : '详情'}
+                  <ArrowRight className="w-3 h-3 ml-0.5" />
                 </span>
               </div>
             </div>

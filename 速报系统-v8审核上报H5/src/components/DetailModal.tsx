@@ -146,10 +146,20 @@ interface DetailModalProps {
   userRole: UserRole;
   allowAuditActions?: boolean;
   auditOnlyPreview?: boolean;
-  onApprove: (id: string, score?: number) => void;
+  /** 是否终审环节：终审才展示评分并采纳定标；前置审核仅通过到下一节点 */
+  isFinalAudit?: boolean;
+  /** 外部身份：沿用原先简单「确认通过」面板，不做评分/评语改造 */
+  legacyAuditPass?: boolean;
+  onApprove: (id: string, score?: number, passComment?: string, isFinal?: boolean) => void;
   onReject: (id: string, reason: string) => void;
   onTransfer: (id: string, dept: string) => void;
-  onBatchApprove?: (ids: string[], score?: number) => void;
+  onBatchApprove?: (
+    ids: string[],
+    score?: number,
+    passComment?: string,
+    isFinal?: boolean,
+    scoreById?: Record<string, number>
+  ) => void;
   onBatchReject?: (ids: string[], reason: string) => void;
   onEditDraft: (report: SpeedReport) => void;
   onDeleteReport?: (id: string) => void;
@@ -165,6 +175,8 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   userRole,
   allowAuditActions = false,
   auditOnlyPreview = false,
+  isFinalAudit = true,
+  legacyAuditPass = false,
   onApprove,
   onReject,
   onTransfer,
@@ -183,16 +195,22 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
   const [selectedDept, setSelectedDept] = useState<string>(DEPARTMENT_OPTIONS[0]);
 
-  // Mobile Audit Operations State (Matching PC layout)
+  // Mobile Audit Operations State（对齐客户管理端审核结论：评分 + 可选评语）
+  const AUDIT_SCORE_OPTIONS = [5, 3.5, 3, 1, 0] as const;
   const [matchLinkInput, setMatchLinkInput] = useState<string>('');
   const [hasMatched, setHasMatched] = useState<boolean>(false);
   const [auditSheetMode, setAuditSheetMode] = useState<'pass' | 'reject' | null>(null);
+  const [auditPassScore, setAuditPassScore] = useState<number>(5);
+  const [auditPassComment, setAuditPassComment] = useState('');
+  /** 同源各条独立评分（终审）；主单默认与底部评分同步 */
+  const [scoreById, setScoreById] = useState<Record<string, number>>({});
   const [rejectReasonCategory, setRejectReasonCategory] = useState<RejectTypeValue | ''>('');
   /** 仅补充说明，类型前缀只读 */
   const [rejectSupplement, setRejectSupplement] = useState('');
   const [previewDetailReport, setPreviewDetailReport] = useState<SpeedReport | null>(null);
   const canAudit = allowAuditActions && !auditOnlyPreview && report?.status === 'pending_audit';
   const canEdit = !auditOnlyPreview && report?.status === 'rejected';
+  const showPerItemScore = canAudit && isFinalAudit && !legacyAuditPass;
 
   // Selected matched reports for batch audit
   const [selectedMatchedIds, setSelectedMatchedIds] = useState<string[]>([]);
@@ -207,6 +225,8 @@ export const DetailModal: React.FC<DetailModalProps> = ({
       setMatchLinkInput(initialMatchLink);
       setHasMatched(Boolean(initialMatchLink));
       setAuditSheetMode(null);
+      setAuditPassScore(5);
+      setAuditPassComment('');
       setPreviewDetailReport(null);
       setActiveTab('audit_details');
 
@@ -227,6 +247,11 @@ export const DetailModal: React.FC<DetailModalProps> = ({
         })
         .map((r) => r.id);
 
+      const initialScores: Record<string, number> = { [report.id]: 5 };
+      initialPendingIds.forEach((id) => {
+        initialScores[id] = 5;
+      });
+      setScoreById(initialScores);
       setSelectedMatchedIds(initialPendingIds);
       setBatchAuditTogether(true);
     }
@@ -275,8 +300,18 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   const targetBatchIds = isBatchMode ? [report.id, ...activeSelectedIds] : [report.id];
   const totalAuditCount = targetBatchIds.length;
   const showMatchedResults = hasMatched && Boolean(normalizedMatchLink);
-  const approvalScore = report.score ?? 92;
-
+  /** 底部/批量评分：同步到主单 + 上方全部待审同源（单条改分不回写） */
+  const batchScoreSyncIds = [report.id, ...matchedPendingReports.map((r) => r.id)];
+  const applyBatchScore = (score: number) => {
+    setAuditPassScore(score);
+    setScoreById((prev) => {
+      const next = { ...prev };
+      batchScoreSyncIds.forEach((id) => {
+        next[id] = score;
+      });
+      return next;
+    });
+  };
   const applyRejectType = (nextType: string) => {
     const matched = REJECT_TYPE_OPTIONS.find((item) => item.value === nextType);
     if (!matched) return;
@@ -291,12 +326,34 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   const handleSubmitAudit = (conclusion: 'pass' | 'reject') => {
     if (!canAudit) return;
     if (conclusion === 'pass') {
-      if (isBatchMode && onBatchApprove) {
-        onBatchApprove(targetBatchIds, approvalScore);
-      } else {
-        onApprove(report.id, approvalScore);
+      if (legacyAuditPass) {
+        const legacyScore = report.score ?? 92;
+        if (isBatchMode && onBatchApprove) {
+          onBatchApprove(targetBatchIds, legacyScore, undefined, true);
+        } else {
+          onApprove(report.id, legacyScore, undefined, true);
+        }
+        onToast(`已提交审核通过${isBatchMode ? ` (共${totalAuditCount}条)` : ''}`);
+        setAuditSheetMode(null);
+        onClose();
+        return;
       }
-      onToast(`已提交审核通过${isBatchMode ? ` (共${totalAuditCount}条)` : ''}`);
+      const passComment = auditPassComment.trim().slice(0, 100) || undefined;
+      const score = isFinalAudit ? auditPassScore : undefined;
+      if (isBatchMode && onBatchApprove) {
+        const batchScores: Record<string, number> = { ...scoreById, [report.id]: score ?? 5 };
+        targetBatchIds.forEach((id) => {
+          if (batchScores[id] == null) batchScores[id] = score ?? 5;
+        });
+        onBatchApprove(targetBatchIds, score, passComment, isFinalAudit, batchScores);
+      } else {
+        onApprove(report.id, score, passComment, isFinalAudit);
+      }
+      onToast(
+        isFinalAudit
+          ? `已提交审核通过${isBatchMode ? ` (共${totalAuditCount}条)` : ''}`
+          : `已通过，进入下一审核节点${isBatchMode ? ` (共${totalAuditCount}条)` : ''}`
+      );
       setAuditSheetMode(null);
       onClose();
     } else {
@@ -851,7 +908,17 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                     onChange={(e) => {
                       if (e.target.checked) {
                         setBatchAuditTogether(true);
-                        setSelectedMatchedIds(matchedPendingReports.map((r) => r.id));
+                        const ids = matchedPendingReports.map((r) => r.id);
+                        setSelectedMatchedIds(ids);
+                        if (showPerItemScore) {
+                          setScoreById((prev) => {
+                            const next = { ...prev };
+                            ids.forEach((id) => {
+                              if (next[id] == null) next[id] = auditPassScore;
+                            });
+                            return next;
+                          });
+                        }
                       } else {
                         setBatchAuditTogether(false);
                         setSelectedMatchedIds([]);
@@ -881,8 +948,18 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                         setSelectedMatchedIds([]);
                         setBatchAuditTogether(false);
                       } else {
-                        setSelectedMatchedIds(matchedPendingReports.map((r) => r.id));
+                        const ids = matchedPendingReports.map((r) => r.id);
+                        setSelectedMatchedIds(ids);
                         setBatchAuditTogether(true);
+                        if (showPerItemScore) {
+                          setScoreById((prev) => {
+                            const next = { ...prev };
+                            ids.forEach((id) => {
+                              if (next[id] == null) next[id] = auditPassScore;
+                            });
+                            return next;
+                          });
+                        }
                       }
                     }}
                     className="text-blue-600 hover:text-blue-700 underline text-[11px] font-medium cursor-pointer"
@@ -931,6 +1008,13 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                                     }
                                     return next;
                                   });
+                                  if (checked && showPerItemScore) {
+                                    setScoreById((prev) =>
+                                      prev[item.id] != null
+                                        ? prev
+                                        : { ...prev, [item.id]: auditPassScore }
+                                    );
+                                  }
                                 }}
                                 className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer accent-blue-600"
                                 title="勾选是否一起批量审核该条同源数据"
@@ -1006,6 +1090,34 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                               查看详情
                             </button>
                           </div>
+
+                          {/* 仅微调：默认跟底部评分，点选后只改本条 */}
+                          {showPerItemScore && isPending && (
+                            <div className="flex items-center gap-1.5 pt-0.5">
+                              <span className="text-[10px] text-slate-400 shrink-0">分</span>
+                              <div className="flex flex-wrap items-center gap-1">
+                                {AUDIT_SCORE_OPTIONS.map((sc) => {
+                                  const itemScore = scoreById[item.id] ?? auditPassScore;
+                                  return (
+                                    <button
+                                      key={sc}
+                                      type="button"
+                                      onClick={() =>
+                                        setScoreById((prev) => ({ ...prev, [item.id]: sc }))
+                                      }
+                                      className={`min-w-7 px-1 py-0.5 rounded text-[10px] font-bold border transition-all ${
+                                        itemScore === sc
+                                          ? 'bg-emerald-600 text-white border-emerald-600'
+                                          : 'bg-slate-50 text-slate-600 border-slate-200'
+                                      }`}
+                                    >
+                                      {sc}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1169,32 +1281,87 @@ export const DetailModal: React.FC<DetailModalProps> = ({
 
       </div>
 
-      {/* Bottom Actions Bar：仅保留业务操作，关闭靠点击阴影 */}
+      {/* Bottom Actions Bar：终审评分/评语/操作同一区，改分同步上方同源 */}
       {(canAudit || canEdit || (report.status === 'pending_audit' && onDeleteReport)) && (
-        <div className="bg-white p-3 border-t border-slate-200 shrink-0 shadow-lg">
+        <div className="bg-white p-3 border-t border-slate-200 shrink-0 shadow-lg space-y-2.5">
           {canAudit ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setRejectReasonCategory('');
-                  setRejectSupplement('');
-                  setAuditSheetMode('reject');
-                }}
-                className="py-3 px-4 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center space-x-1.5 transition-all active:scale-[0.99]"
-              >
-                <XCircle className="w-4 h-4" />
-                <span>{isBatchMode ? `批量驳回 (${totalAuditCount}条)` : '驳回'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuditSheetMode('pass')}
-                className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center space-x-1.5 transition-all active:scale-[0.99]"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{isBatchMode ? `批量通过 (${totalAuditCount}条)` : '通过'}</span>
-              </button>
-            </div>
+            <>
+              {showPerItemScore && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-2 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold text-amber-900">审核评分</span>
+                      {matchedPendingReports.length > 0 && (
+                        <span className="ml-1.5 text-[10px] text-slate-500">
+                          同步上方 {matchedPendingReports.length} 条同源
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1">
+                      {AUDIT_SCORE_OPTIONS.map((score) => (
+                        <button
+                          key={score}
+                          type="button"
+                          onClick={() => applyBatchScore(score)}
+                          className={`min-w-8 px-1.5 py-1 rounded-md text-[11px] font-bold border transition-all ${
+                            auditPassScore === score
+                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                              : 'bg-white text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {score}分
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-white overflow-hidden focus-within:border-emerald-500 transition-colors">
+                    <textarea
+                      rows={2}
+                      value={auditPassComment}
+                      maxLength={100}
+                      onChange={(e) => setAuditPassComment(e.target.value.slice(0, 100))}
+                      placeholder="评语（可选）"
+                      aria-label="审核评语"
+                      className="w-full px-2.5 pt-2 pb-1 border-0 bg-transparent text-xs text-slate-700 focus:outline-none resize-none placeholder:text-slate-400"
+                    />
+                    <div className="px-2.5 pb-1 text-right text-[10px] tabular-nums text-slate-400 leading-none">
+                      {auditPassComment.length}/100
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRejectReasonCategory('');
+                    setRejectSupplement('');
+                    setAuditSheetMode('reject');
+                  }}
+                  className="py-3 px-4 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center space-x-1.5 transition-all active:scale-[0.99]"
+                >
+                  <XCircle className="w-4 h-4" />
+                  <span>{isBatchMode ? `批量驳回 (${totalAuditCount}条)` : '驳回'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showPerItemScore) {
+                      // 内部终审：底部已含评分与评语，直接提交
+                      handleSubmitAudit('pass');
+                      return;
+                    }
+                    // 外部/前置：保留通过确认弹层
+                    setAuditPassComment('');
+                    setAuditSheetMode('pass');
+                  }}
+                  className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center space-x-1.5 transition-all active:scale-[0.99]"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{isBatchMode ? `批量通过 (${totalAuditCount}条)` : '通过'}</span>
+                </button>
+              </div>
+            </>
           ) : canEdit ? (
             <div className="flex items-center space-x-2">
               {onDeleteReport && (
@@ -1279,9 +1446,31 @@ export const DetailModal: React.FC<DetailModalProps> = ({
             </div>
 
             {auditSheetMode === 'pass' ? (
-              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3 text-[11px] leading-relaxed text-emerald-800">
-                确认后将审核通过并进入下一处理节点。
-              </div>
+              legacyAuditPass ? (
+                <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3 text-[11px] leading-relaxed text-emerald-800">
+                  确认后将审核通过并进入下一处理节点。
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="rounded-2xl border border-blue-100 bg-blue-50/80 p-3 text-[11px] leading-relaxed text-blue-700">
+                    当前为前置审核，通过后进入下一审核节点。
+                  </div>
+                  <div className="rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:border-emerald-500 transition-colors">
+                    <textarea
+                      rows={2}
+                      value={auditPassComment}
+                      maxLength={100}
+                      onChange={(e) => setAuditPassComment(e.target.value.slice(0, 100))}
+                      placeholder="请输入评语（可选）"
+                      aria-label="审核评语"
+                      className="w-full px-3 pt-2.5 pb-1 border-0 bg-transparent text-xs text-slate-700 focus:outline-none resize-none placeholder:text-slate-400"
+                    />
+                    <div className="px-3 pb-1.5 text-right text-[10px] tabular-nums text-slate-400 leading-none">
+                      {auditPassComment.length}/100
+                    </div>
+                  </div>
+                </div>
+              )
             ) : (
               <div className="space-y-2">
                 <label className="text-[11px] font-bold text-slate-700 block">驳回原因</label>

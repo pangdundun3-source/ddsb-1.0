@@ -276,14 +276,60 @@ export default function App() {
     showToast('已删除该速报');
   };
 
-  const handleApproveReport = (id: string, score?: number) => {
+  const handleApproveReport = (
+    id: string,
+    score?: number,
+    passComment?: string,
+    isFinal: boolean = true
+  ) => {
     const target = reports.find((r) => r.id === id);
-    const officialTag = target ? resolveOfficialTag(target.identificationTag) : 'official_first';
     const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+    const remark = (passComment || '').trim();
+
+    if (!isFinal) {
+      setReports((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                status: 'auditing',
+                ...(remark ? { auditRemarks: remark } : {}),
+                updateTime: now,
+              }
+            : r
+        )
+      );
+      if (target) {
+        setNotifications((prev) => [
+          {
+            id: `notif_${Date.now()}`,
+            type: '结果通知',
+            title: target.title,
+            content: remark
+              ? `审核已通过，进入下一审核节点。${remark}`
+              : '审核已通过，进入下一审核节点',
+            time: now,
+            isRead: false,
+            relatedReportId: target.id,
+            resultKind: 'mid_pass',
+          },
+          ...prev,
+        ]);
+      }
+      resolvePendingNotifications([id]);
+      showToast('已通过，进入下一审核节点');
+      return;
+    }
+
+    const officialTag = target ? resolveOfficialTag(target.identificationTag) : 'official_first';
     const formalReason =
       officialTag === 'official_first'
         ? '经终审采纳定标：确认为首发报送线索，已正式录入不良信息库。'
         : '经终审采纳定标：确认为重复报送，已正式合并入库归档。';
+    const finalRemark =
+      remark ||
+      (target?.auditRemarks || '').trim() ||
+      '您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！';
 
     setReports((prev) =>
       prev.map((r) =>
@@ -292,6 +338,7 @@ export default function App() {
               ...r,
               status: 'approved',
               score: score ?? r.score,
+              auditRemarks: finalRemark,
               identificationTag: officialTag,
               identificationReason: formalReason,
               identificationTime: now,
@@ -302,24 +349,21 @@ export default function App() {
     );
 
     if (target) {
-      const newNotif: AppNotification = {
-        id: `notif_${Date.now()}`,
-        type: '结果通知',
-        title: target.title,
-        content: (() => {
-          const scorePart =
-            score != null || target.score != null ? `，评分 ${score ?? target.score} 分` : '';
-          const remark =
-            (target.auditRemarks || '').trim() ||
-            '您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！';
-          return `已采纳${scorePart}。${remark}`;
-        })(),
-        time: now,
-        isRead: false,
-        relatedReportId: target.id,
-        resultKind: 'adopted',
-      };
-      setNotifications((prev) => [newNotif, ...prev]);
+      const scorePart =
+        score != null || target.score != null ? `，评分 ${score ?? target.score} 分` : '';
+      setNotifications((prev) => [
+        {
+          id: `notif_${Date.now()}`,
+          type: '结果通知',
+          title: target.title,
+          content: `已采纳${scorePart}。${finalRemark}`,
+          time: now,
+          isRead: false,
+          relatedReportId: target.id,
+          resultKind: 'adopted',
+        },
+        ...prev,
+      ]);
     }
     resolvePendingNotifications([id]);
 
@@ -392,7 +436,13 @@ export default function App() {
     showToast(`已成功转办至 ${dept}`);
   };
 
-  const handleBatchApproveSameLocation = (targetIds?: string[], score?: number, remarks?: string) => {
+  const handleBatchApproveSameLocation = (
+    targetIds?: string[],
+    score?: number,
+    remarks?: string,
+    isFinal: boolean = true,
+    scoreById?: Record<string, number>
+  ) => {
     let idsToApprove: string[] = [];
 
     if (targetIds && targetIds.length > 0) {
@@ -408,8 +458,44 @@ export default function App() {
       return;
     }
 
-    const finalRemarks = remarks || '信息核实属实，同源内容批量通过归档。';
     const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
+    const remark = (remarks || '').trim();
+
+    if (!isFinal) {
+      setReports((prev) =>
+        prev.map((r) =>
+          idsToApprove.includes(r.id)
+            ? {
+                ...r,
+                status: 'auditing',
+                ...(remark ? { auditRemarks: remark } : {}),
+                updateTime: now,
+              }
+            : r
+        )
+      );
+      setNotifications((prev) => [
+        {
+          id: `notif_${Date.now()}`,
+          type: '结果通知',
+          title: `同地址速报已批量通过（${idsToApprove.length} 条）`,
+          content: remark
+            ? `审核已通过，进入下一审核节点。${remark}`
+            : '审核已通过，进入下一审核节点',
+          time: now,
+          isRead: false,
+          resultKind: 'mid_pass',
+        },
+        ...prev,
+      ]);
+      resolvePendingNotifications(idsToApprove);
+      showToast(`已批量通过 ${idsToApprove.length} 条，进入下一审核节点`);
+      return;
+    }
+
+    const finalRemarks =
+      remark ||
+      '您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！';
 
     setReports((prev) =>
       prev.map((r) => {
@@ -422,7 +508,7 @@ export default function App() {
           return {
             ...r,
             status: 'approved',
-            score: score ?? r.score,
+            score: scoreById?.[r.id] ?? score ?? r.score,
             auditRemarks: finalRemarks,
             identificationTag: officialTag,
             identificationReason: formalReason,
@@ -434,19 +520,19 @@ export default function App() {
       })
     );
 
-    const newNotif: AppNotification = {
-      id: `notif_${Date.now()}`,
-      type: '结果通知',
-      title: `同地址速报已批量通过（${idsToApprove.length} 条）`,
-      content:
-        score != null
-          ? `已采纳，评分 ${score} 分。您好！您通过平台举报的相关线索我们已收悉。按照管理权限，请您向相关网络平台举报该类视频信息。感谢您对网络不良信息的举报！`
-          : '审核已通过，进入下一审核节点',
-      time: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      isRead: false,
-      resultKind: score != null ? 'adopted' : 'mid_pass',
-    };
-    setNotifications((prev) => [newNotif, ...prev]);
+    const scorePart = score != null ? `，评分 ${score} 分` : '';
+    setNotifications((prev) => [
+      {
+        id: `notif_${Date.now()}`,
+        type: '结果通知',
+        title: `同地址速报已批量通过（${idsToApprove.length} 条）`,
+        content: `已采纳${scorePart}。${finalRemarks}`,
+        time: now,
+        isRead: false,
+        resultKind: 'adopted',
+      },
+      ...prev,
+    ]);
     resolvePendingNotifications(idsToApprove);
 
     showToast(`已成功批量通过 ${idsToApprove.length} 条同地址速报！`);
@@ -957,6 +1043,7 @@ export default function App() {
                   onBatchReject={handleBatchReject}
                   onResetDemoData={handleResetDemoData}
                   showAllStatuses
+                  preferAuditCta={isV8OrgUser}
                 onToast={showToast}
               />
             )}
@@ -1007,6 +1094,9 @@ export default function App() {
               onClose={handleCloseReportDetail}
               userRole={user.role}
               allowAuditActions={currentTab === 'audit' || selectedReportEntry === 'audit_pending'}
+              /** 内部=终审操作台；外部=保持原先简单通过确认 */
+              isFinalAudit={isV8OrgUser}
+              legacyAuditPass={!isV8OrgUser}
               auditOnlyPreview={
                 (currentTab === 'audit' || selectedReportEntry === 'audit_pending')
                   ? activeReport?.status !== 'pending_audit'
