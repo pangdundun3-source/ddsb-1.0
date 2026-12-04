@@ -164,8 +164,9 @@ const DonutPanel: React.FC<{
   total: number;
   centerLabel: string;
   unit?: '件' | '次';
+  sideItems?: Array<{ name: string; value: number; color: string }>;
   footer: Array<{ label: string; value: string; color: string }>;
-}> = ({ title, iconColor, data, total, centerLabel, unit = '件', footer }) => (
+}> = ({ title, iconColor, data, total, centerLabel, unit = '件', sideItems, footer }) => (
   <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-5">
     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
       <div className="flex items-center gap-2">
@@ -209,7 +210,7 @@ const DonutPanel: React.FC<{
       </div>
 
       <div className="min-w-0 flex-1 space-y-2 text-[11px]">
-        {data.map((item) => (
+        {(sideItems ?? data).map((item) => (
           <div key={item.name} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-1.5 text-slate-500">
               <i className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
@@ -223,7 +224,11 @@ const DonutPanel: React.FC<{
       </div>
     </div>
 
-    <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4">
+    <div
+      className={`grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 ${
+        footer.length === 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'
+      }`}
+    >
       {footer.map((item) => (
         <div key={item.label} className="rounded-md bg-slate-50 px-2 py-2 text-center">
           <div className="text-[10px] text-slate-500">{item.label}</div>
@@ -453,17 +458,18 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
     []
   );
 
+  const adoptedFirst = Math.max(1, Math.round(stats.adopted * 0.7));
+  const adoptedDuplicate = Math.max(0, Math.round(stats.adopted * 0.22));
+  const adoptedOther = Math.max(0, stats.adopted - adoptedFirst - adoptedDuplicate);
   const submitDist = [
-    { name: '累计采纳量', value: stats.adopted, color: '#08B889' },
-    { name: '审核中', value: stats.auditing, color: '#3B82F6' },
-    { name: '待审核', value: stats.pending, color: '#94A3B8' },
-    { name: '驳回整改量', value: stats.rejected, color: '#F04453' },
+    { name: '重复', value: adoptedDuplicate, color: '#2F74FF' },
+    { name: '首发', value: adoptedFirst, color: '#08B889' },
+    { name: '其他', value: adoptedOther, color: '#94A3B8' },
   ];
 
   const auditDist = [
     { name: '通过处理', value: stats.auditPassed, color: '#08B889' },
     { name: '驳回处理', value: stats.auditRejected, color: '#F04453' },
-    { name: '待办处理', value: stats.auditTodo, color: '#94A3B8' },
   ];
 
   return (
@@ -820,9 +826,14 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
           title="报送统计"
           iconColor="#1D58C9"
           data={submitDist}
-          total={stats.totalSubmit}
-          centerLabel="累计报送量"
+          total={stats.adopted}
+          centerLabel="累计采纳量"
+          sideItems={[
+            { name: '累计采纳量', value: stats.adopted, color: '#08B889' },
+            ...submitDist,
+          ]}
           footer={[
+            { label: '累计报送量', value: `${stats.totalSubmit}件`, color: '#1D58C9' },
             { label: '整体采纳率', value: `${stats.overallAdoptRate}%`, color: '#08B889' },
             { label: '首审直通率', value: `${stats.firstPassRate}%`, color: '#1D58C9' },
             { label: '报送人员', value: `${stats.reporters}人`, color: '#8656F4' },
@@ -836,6 +847,10 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
           total={stats.auditTotal}
           centerLabel="累计处理"
           unit="次"
+          sideItems={[
+            { name: '累计处理', value: stats.auditTotal, color: '#0F766E' },
+            ...auditDist,
+          ]}
           footer={[
             { label: '平均审核耗时', value: `${stats.avgAuditMinutes}分钟`, color: '#08B889' },
             { label: '审核处理率', value: `${stats.auditProcessRate}%`, color: '#1D58C9' },

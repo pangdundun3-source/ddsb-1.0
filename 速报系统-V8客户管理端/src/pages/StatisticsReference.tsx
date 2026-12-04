@@ -310,18 +310,26 @@ const TREND_POINT_WIDTH_BY_PERIOD: Record<Period, number> = {
 
 /** 近 7 日量级基准（与按日默认一致），用于按周期天数放大环图 */
 const DONUT_BASE_DAYS = 7;
+/** 累计报送 / 累计采纳基准；环图按采纳结构闭合：重复 + 首发 + 其他 = 累计采纳量 */
+const REPORT_SUBMIT_BASE = 10480;
+const REPORT_ADOPTED_BASE = 9370;
 const reportDonutBase: DonutItem[] = [
-  { name: '累计采纳量', value: 9370, color: '#08B889' },
-  { name: '审核中', value: 280, color: '#0284C7' },
-  { name: '待审核', value: 380, color: '#9BA9BB' },
-  { name: '驳回整改量', value: 450, color: '#F04453' },
+  { name: '重复', value: Math.round(REPORT_ADOPTED_BASE * 0.22), color: '#2F74FF' },
+  { name: '首发', value: Math.round(REPORT_ADOPTED_BASE * 0.7), color: '#08B889' },
+  {
+    name: '其他',
+    value:
+      REPORT_ADOPTED_BASE -
+      Math.round(REPORT_ADOPTED_BASE * 0.22) -
+      Math.round(REPORT_ADOPTED_BASE * 0.7),
+    color: '#94A3B8',
+  },
 ];
 
-/** 审核员环图按「审核动作」计次（一件上报多人处理可重复计数） */
+/** 审核员环图按「审核动作」计次（一件上报多人处理可重复计数；仅通过+驳回，闭合为累计处理） */
 const auditDonutBase: DonutItem[] = [
   { name: '通过处理', value: 9240, color: '#08B889' },
   { name: '驳回处理', value: 620, color: '#F04453' },
-  { name: '待办处理', value: 120, color: '#9BA9BB' },
 ];
 
 const scaleCount = (value: number, factor: number) => Math.max(1, Math.round(value * factor));
@@ -863,6 +871,7 @@ const composeDonutPanelCanvas = (options: {
   total: number;
   centerLabel: string;
   unit: string;
+  sideItems?: DonutItem[];
   footer: Array<{ label: string; value: string; color: string }>;
   width?: number;
 }) => {
@@ -871,7 +880,8 @@ const composeDonutPanelCanvas = (options: {
   const padding = 16;
   const pieSize = 120;
   const legendTop = 48;
-  const footerTop = legendTop + Math.max(pieSize, options.data.length * 22) + 18;
+  const legendItems = options.sideItems ?? options.data;
+  const footerTop = legendTop + Math.max(pieSize, legendItems.length * 22) + 18;
   const footerRows = Math.ceil(options.footer.length / 2);
   const height = footerTop + footerRows * 44 + padding;
   const canvas = document.createElement('canvas');
@@ -907,7 +917,7 @@ const composeDonutPanelCanvas = (options: {
   ctx.fillText(options.unit, cx, cy + 22);
   ctx.textAlign = 'left';
 
-  options.data.forEach((item, index) => {
+  legendItems.forEach((item, index) => {
     const y = legendTop + 10 + index * 22;
     const x = padding + pieSize + 18;
     ctx.fillStyle = item.color;
@@ -1051,8 +1061,10 @@ const DonutPanel: React.FC<{
   centerLabel: string;
   /** 网格员结果用「件」，审核员动作量用「次」 */
   unit?: '件' | '次';
+  /** 右侧图例；不传则与环图 data 一致（审核统计可额外带「累计处理」） */
+  sideItems?: DonutItem[];
   footer: Array<{ label: string; value: string; color: string }>;
-}> = ({ title, iconColor, data, total, centerLabel, unit = '件', footer }) => (
+}> = ({ title, iconColor, data, total, centerLabel, unit = '件', sideItems, footer }) => (
   <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
       <div className="flex items-center gap-2">
@@ -1091,7 +1103,7 @@ const DonutPanel: React.FC<{
       </div>
 
       <div className="min-w-0 flex-1 space-y-2 text-[11px]">
-        {data.map((item) => (
+        {(sideItems ?? data).map((item) => (
           <div key={item.name} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-1.5 text-slate-500">
               <i className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
@@ -1206,7 +1218,12 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
     [periodFactor, scopeFactor],
   );
 
-  const reportTotal = reportDonut.reduce((sum, item) => sum + item.value, 0);
+  const reportAdoptedTotal = reportDonut.reduce((sum, item) => sum + item.value, 0);
+  const reportSubmitTotal = scaleCount(REPORT_SUBMIT_BASE * periodFactor, scopeFactor);
+  const reportSideItems: DonutItem[] = [
+    { name: '累计采纳量', value: reportAdoptedTotal, color: '#08B889' },
+    ...reportDonut,
+  ];
   const auditTotal = auditDonut.reduce((sum, item) => sum + item.value, 0);
 
   const showToast = (message: string) => {
@@ -1392,9 +1409,10 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
       ]),
       [],
       ['二、报送结构汇总'],
-      ['状态', '件数'],
+      ['采纳结构', '件数'],
+      ['累计采纳量', `${formatNumber(reportAdoptedTotal)} 件`],
       ...reportDonut.map((item) => [item.name, `${formatNumber(item.value)} 件`]),
-      ['累计上报合计', `${formatNumber(reportTotal)} 件`],
+      ['累计报送量', `${formatNumber(reportSubmitTotal)} 件`],
       ['整体采纳率', `${trendAgg.passRate}%`],
       ['首审直通率', `${trendAgg.directRate}%`],
       ['报送人员', `${reporterCount} 人`],
@@ -1402,8 +1420,8 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
       [],
       ['三、审核结构汇总'],
       ['处理类型', '次数'],
+      ['累计处理', `${formatNumber(auditTotal)} 次`],
       ...auditDonut.map((item) => [item.name, `${formatNumber(item.value)} 次`]),
-      ['累计处理合计', `${formatNumber(auditTotal)} 次`],
       ['平均审核耗时', `${trendAgg.avgTime} 分钟`],
       ['审核处理率', `${trendAgg.processRate}%`],
       ['审核人员', `${auditorCount} 人`],
@@ -1464,10 +1482,12 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
       const reportPanelCanvas = composeDonutPanelCanvas({
         title: '报送统计',
         data: reportDonut,
-        total: reportTotal,
-        centerLabel: '累计报送量',
+        total: reportAdoptedTotal,
+        centerLabel: '累计采纳量',
         unit: '件',
+        sideItems: reportSideItems,
         footer: [
+          { label: '累计报送量', value: `${reportSubmitTotal}件`, color: '#1D58C9' },
           { label: '整体采纳率', value: `${trendAgg.passRate}%`, color: '#08B889' },
           { label: '首审直通率', value: `${trendAgg.directRate}%`, color: '#1D58C9' },
           { label: '报送人员', value: `${reporterCount}人`, color: '#8656F4' },
@@ -1475,12 +1495,17 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
         ],
       });
 
+      const auditSideItems: DonutItem[] = [
+        { name: '累计处理', value: auditTotal, color: '#0F766E' },
+        ...auditDonut,
+      ];
       const auditPanelCanvas = composeDonutPanelCanvas({
         title: '审核统计',
         data: auditDonut,
         total: auditTotal,
         centerLabel: '累计处理',
         unit: '次',
+        sideItems: auditSideItems,
         footer: [
           { label: '平均审核耗时', value: `${trendAgg.avgTime}分钟`, color: '#08B889' },
           { label: '审核处理率', value: `${trendAgg.processRate}%`, color: '#1D58C9' },
@@ -1818,9 +1843,11 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
             title="报送统计"
             iconColor="#1D58C9"
             data={reportDonut}
-            total={reportTotal}
-            centerLabel="累计报送量"
+            total={reportAdoptedTotal}
+            centerLabel="累计采纳量"
+            sideItems={reportSideItems}
             footer={[
+              { label: '累计报送量', value: `${reportSubmitTotal}件`, color: '#1D58C9' },
               { label: '整体采纳率', value: `${trendAgg.passRate}%`, color: '#08B889' },
               { label: '首审直通率', value: `${trendAgg.directRate}%`, color: '#1D58C9' },
               { label: '报送人员', value: `${reporterCount}人`, color: '#8656F4' },
@@ -1834,6 +1861,10 @@ export const StatisticsReference: React.FC<StatisticsReferenceProps> = ({ onNavi
             total={auditTotal}
             centerLabel="累计处理"
             unit="次"
+            sideItems={[
+              { name: '累计处理', value: auditTotal, color: '#0F766E' },
+              ...auditDonut,
+            ]}
             footer={[
               { label: '平均审核耗时', value: `${trendAgg.avgTime}分钟`, color: '#08B889' },
               { label: '审核处理率', value: `${trendAgg.processRate}%`, color: '#1D58C9' },

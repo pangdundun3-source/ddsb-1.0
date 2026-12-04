@@ -287,22 +287,19 @@ export const Statistics: React.FC<StatisticsProps> = ({ onNavigate }) => {
   }, [isGlobalView, activeOrgInfo]);
 
   // Auditor Donut Data
-  // 审核员环图按「审核动作」计次（一件上报多人处理可重复计数）
+  // 审核员环图按「审核动作」计次（仅通过+驳回，闭合为累计处理）
   const auditorDonutData = useMemo(() => {
     if (isGlobalView) {
       return [
         { name: '通过处理', value: 9240, displayVal: '9,240 次', color: '#10B981' },
         { name: '驳回处理', value: 620, displayVal: '620 次', color: '#EF4444' },
-        { name: '待办处理', value: 120, displayVal: '120 次', color: '#94A3B8' }
       ];
     }
     const passed = activeOrgInfo.passed || 1420;
     const rejected = activeOrgInfo.rejected || 75;
-    const pending = activeOrgInfo.pending || 25;
     return [
       { name: '通过处理', value: passed, displayVal: `${passed.toLocaleString()} 次`, color: '#10B981' },
       { name: '驳回处理', value: rejected, displayVal: `${rejected.toLocaleString()} 次`, color: '#EF4444' },
-      { name: '待办处理', value: pending, displayVal: `${pending.toLocaleString()} 次`, color: '#94A3B8' }
     ];
   }, [isGlobalView, activeOrgInfo]);
 
@@ -311,7 +308,9 @@ export const Statistics: React.FC<StatisticsProps> = ({ onNavigate }) => {
   }, [isGlobalView, activeOrgInfo]);
 
   const auditorTotalCount = useMemo(() => {
-    return isGlobalView ? 9860 : ((activeOrgInfo.passed || 1520) + (activeOrgInfo.rejected || 75) + (activeOrgInfo.pending || 25));
+    return isGlobalView
+      ? 9860
+      : (activeOrgInfo.passed || 1520) + (activeOrgInfo.rejected || 75);
   }, [isGlobalView, activeOrgInfo]);
 
   // Institutional Comparison Chart Data (28家机构总报送与采纳量排行对比)
@@ -842,8 +841,15 @@ export const Statistics: React.FC<StatisticsProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          {/* 4 Bottom Metric Values */}
-          <div className="grid grid-cols-4 gap-2 pt-3 border-t border-slate-100 text-center">
+          {/* Bottom Metric Values */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 border-t border-slate-100 text-center">
+            <div className="bg-slate-50/80 p-2 rounded-lg">
+              <div className="text-[10px] text-gray-500">累计报送量</div>
+              <div className="text-xs font-black text-[#1D58C9] font-mono mt-0.5">
+                {reporterTotalCount.toLocaleString()} 件
+              </div>
+            </div>
+
             <div className="bg-slate-50/80 p-2 rounded-lg">
               <div className="text-[10px] text-gray-500">整体通过率</div>
               <div className="text-xs font-black text-teal-600 font-mono mt-0.5">
@@ -1034,9 +1040,16 @@ export const Statistics: React.FC<StatisticsProps> = ({ onNavigate }) => {
               </div>
             </div>
 
-            {/* Right Legend Items */}
+            {/* Right Legend Items：累计处理 + 通过/驳回 */}
             <div className="flex-1 space-y-2.5 text-xs">
-              {auditorDonutData.map((item) => (
+              {[
+                {
+                  name: '累计处理',
+                  displayVal: `${auditorTotalCount.toLocaleString()} 次`,
+                  color: '#0F766E',
+                },
+                ...auditorDonutData,
+              ].map((item) => (
                 <div key={item.name} className="flex items-center justify-between">
                   <div className="flex items-center space-x-1.5">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }}></span>

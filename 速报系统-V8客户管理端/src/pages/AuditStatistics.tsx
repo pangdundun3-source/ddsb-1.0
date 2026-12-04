@@ -393,8 +393,7 @@ export const AuditStatistics: React.FC<{ scope: StatisticsScope }> = ({ scope })
             // 按审核任务统计分布 (截图标准环状图指标)
             taskDistribution: [
               { name: '通过处理', value: 11, color: '#10B981', textColor: 'text-emerald-600' },
-              { name: '驳回处理', value: 1, color: '#F43F5E', textColor: 'text-rose-600' },
-              { name: '待办处理', value: 3, color: '#94A3B8', textColor: 'text-slate-500' }
+              { name: '驳回处理', value: 1, color: '#F43F5E', textColor: 'text-rose-600' }
             ],
             // 审核预警 (对标平均数)
             warnings: {
@@ -533,8 +532,7 @@ export const AuditStatistics: React.FC<{ scope: StatisticsScope }> = ({ scope })
             // 按审核任务统计分布 (截图标准环状图指标: 通过 78件/驳回 8件/待审核 5件)
             taskDistribution: [
               { name: '通过处理', value: 78, color: '#10B981', textColor: 'text-emerald-600' },
-              { name: '驳回处理', value: 8, color: '#F43F5E', textColor: 'text-rose-600' },
-              { name: '待办处理', value: 5, color: '#94A3B8', textColor: 'text-slate-500' }
+              { name: '驳回处理', value: 8, color: '#F43F5E', textColor: 'text-rose-600' }
             ],
             // 审核预警 (对标平均数)
             warnings: {
@@ -656,8 +654,7 @@ export const AuditStatistics: React.FC<{ scope: StatisticsScope }> = ({ scope })
             // 按审核任务统计分布
             taskDistribution: [
               { name: '通过处理', value: 304, color: '#10B981', textColor: 'text-emerald-600' },
-              { name: '驳回处理', value: 22, color: '#F43F5E', textColor: 'text-rose-600' },
-              { name: '待办处理', value: 12, color: '#94A3B8', textColor: 'text-slate-500' }
+              { name: '驳回处理', value: 22, color: '#F43F5E', textColor: 'text-rose-600' }
             ],
             // 审核预警 (对标平均数)
             warnings: {
@@ -776,8 +773,7 @@ export const AuditStatistics: React.FC<{ scope: StatisticsScope }> = ({ scope })
             // 按审核任务统计分布
             taskDistribution: [
               { name: '通过处理', value: 915, color: '#10B981', textColor: 'text-emerald-600' },
-              { name: '驳回处理', value: 65, color: '#F43F5E', textColor: 'text-rose-600' },
-              { name: '待办处理', value: 18, color: '#94A3B8', textColor: 'text-slate-500' }
+              { name: '驳回处理', value: 65, color: '#F43F5E', textColor: 'text-rose-600' }
             ],
             // 审核预警 (对标平均数)
             warnings: {
@@ -1186,15 +1182,21 @@ export const AuditStatistics: React.FC<{ scope: StatisticsScope }> = ({ scope })
                   </div>
                 </div>
 
-                {/* 底部指标卡片: 整体采纳率、首审直通率、综合总分、平均得分 */}
-                <div className="bg-slate-50/70 rounded-2xl p-3.5 border border-slate-200/70 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                {/* 底部指标卡片: 累计报送量、整体采纳率、首审直通率、综合总分、平均得分 */}
+                <div className="bg-slate-50/70 rounded-2xl p-3.5 border border-slate-200/70 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                   <div className="flex flex-col justify-between space-y-1">
+                    <span className="text-gray-500 text-[11px]">累计报送量</span>
+                    <span className="text-sm font-black font-mono text-[#1D58C9]">
+                      {currentSubmitter.totalSubmit} <span className="text-[10px] font-normal text-gray-500">件</span>
+                    </span>
+                  </div>
+                  <div className="flex flex-col justify-between space-y-1 border-l border-slate-200/60 pl-3">
                     <span className="text-gray-500 text-[11px]">整体采纳率(%)</span>
                     <span className="text-sm font-black font-mono text-emerald-600">
                       {currentSubmitter.overallPassRate}
                     </span>
                   </div>
-                  <div className="flex flex-col justify-between space-y-1 border-l border-slate-200/60 pl-3">
+                  <div className="flex flex-col justify-between space-y-1 border-t sm:border-t-0 sm:border-l border-slate-200/60 pt-2 sm:pt-0 sm:pl-3">
                     <span className="text-gray-500 text-[11px]">首审直通率(%)</span>
                     <span className="text-sm font-black font-mono text-blue-600">
                       {currentSubmitter.oncePassRate}
@@ -1384,9 +1386,17 @@ export const AuditStatistics: React.FC<{ scope: StatisticsScope }> = ({ scope })
                   </div>
                 </div>
 
-                {/* 右侧3项状态卡片列表: 严格对标截图 */}
+                {/* 右侧状态列表：累计处理 + 通过/驳回 */}
                 <div className="flex-1 w-full space-y-2">
-                  {currentAuditor.taskDistribution.map((item, idx) => (
+                  {[
+                    {
+                      name: '累计处理',
+                      value: currentAuditor.auditTotal,
+                      color: '#0F766E',
+                      textColor: 'text-teal-700',
+                    },
+                    ...currentAuditor.taskDistribution,
+                  ].map((item, idx) => (
                     <div
                       key={idx}
                       className="flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/80 transition-colors px-3 py-2 rounded-xl border border-slate-100/90 text-xs"

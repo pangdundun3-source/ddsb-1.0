@@ -497,18 +497,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     reporterSubmittedTotal > 0
       ? Math.round(((reporterSubmittedTotal - reporterRejectedTodo) / reporterSubmittedTotal) * 100)
       : 0;
-  const reporterPendingAudit = submittedReports.filter((r) => r.status === 'pending_audit').length;
-  const reporterAuditing = submittedReports.filter((r) => r.status === 'auditing').length;
-
-  // 得分指标计算 (综合总分 & 平均得分)
+  // 得分指标计算 (综合总分)
   const approvedReports = submittedReports.filter((r) => r.status === 'approved');
   const scoredReports = approvedReports.filter((r) => typeof r.score === 'number' && (r.score ?? 0) > 0);
-  const reporterAvgScore =
-    scoredReports.length > 0
-      ? Math.round(
-          (scoredReports.reduce((acc, r) => acc + (r.score ?? 95), 0) / scoredReports.length) * 10
-        ) / 10
-      : (approvedReports.length > 0 ? 95.0 : 0);
 
   // 基础历史累计积分 + 本期已审核采纳速报积分累加
   const currentScoredTotal =
@@ -518,35 +509,50 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const reporterComprehensiveScore =
     reporterSubmittedTotal > 0 ? baseHistoricalCumulativeScore + currentScoredTotal : 0;
 
-  // 报送统计环图：累计采纳量 / 审核中 / 待审核 / 驳回整改量
+  // 报送统计环图：累计采纳量 = 重复 + 首发 + 其他（与 PC 一致）
+  const reporterAdoptedFirst = approvedReports.filter(
+    (r) => r.identificationTag === 'official_first' || r.identificationTag === 'suspected_first'
+  ).length;
+  const reporterAdoptedDuplicate = approvedReports.filter(
+    (r) => r.identificationTag === 'official_repeat' || r.identificationTag === 'suspected_repeat'
+  ).length;
+  const reporterAdoptedOther = Math.max(
+    0,
+    reporterApproved - reporterAdoptedFirst - reporterAdoptedDuplicate
+  );
   const reportComposition = [
-    { label: '累计采纳量', value: reporterApproved, color: '#10B981', textClass: 'text-emerald-600' },
-    { label: '审核中', value: reporterAuditing, color: '#0284C7', textClass: 'text-sky-600' },
-    { label: '待审核', value: reporterPendingAudit, color: '#94A3B8', textClass: 'text-slate-500' },
-    { label: '驳回整改量', value: reporterRejectedTodo, color: '#F43F5E', textClass: 'text-rose-600' },
+    { label: '重复', value: reporterAdoptedDuplicate, color: '#2F74FF', textClass: 'text-blue-600' },
+    { label: '首发', value: reporterAdoptedFirst, color: '#08B889', textClass: 'text-emerald-600' },
+    { label: '其他', value: reporterAdoptedOther, color: '#94A3B8', textClass: 'text-slate-500' },
+  ];
+  const reportSideItems = [
+    { label: '累计采纳量', value: reporterApproved, color: '#08B889', textClass: 'text-emerald-700' },
+    ...reportComposition,
   ];
   let reportCompositionCursor = 0;
   const reportDonutGradient =
-    reporterSubmittedTotal > 0
+    reporterApproved > 0
       ? `conic-gradient(${reportComposition
           .map((item) => {
             const start = reportCompositionCursor;
-            const end = reportCompositionCursor + (item.value / reporterSubmittedTotal) * 100;
+            const end = reportCompositionCursor + (item.value / reporterApproved) * 100;
             reportCompositionCursor = end;
             return `${item.color} ${start}% ${end}%`;
           })
           .join(', ')})`
       : 'conic-gradient(#e2e8f0 0% 100%)';
 
-  // --- 2. 审核员角色统计数据 (按审核动作计次，与 PC/客户管理端审核统计环图一致) ---
+  // --- 2. 审核员角色统计数据 (按审核动作计次；环图仅通过+驳回，闭合为累计处理) ---
   const auditorApproved = filteredReports.filter((r) => r.status === 'approved').length;
   const auditorRejected = filteredReports.filter((r) => r.status === 'rejected').length;
   const auditorPending = filteredReports.filter(
     (r) => r.status === 'pending_audit' || r.status === 'auditing'
   ).length;
   const auditorAudited = auditorApproved + auditorRejected;
-  const auditorTotal = auditorAudited + auditorPending;
-  const auditorProcessRate = auditorTotal > 0 ? Math.round((auditorAudited / auditorTotal) * 100) : 0;
+  const auditorTotal = auditorAudited;
+  const auditorProcessDenom = auditorAudited + auditorPending;
+  const auditorProcessRate =
+    auditorProcessDenom > 0 ? Math.round((auditorAudited / auditorProcessDenom) * 100) : 0;
   const auditorHandledReports = filteredReports.filter(
     (r) => r.status === 'approved' || r.status === 'rejected'
   );
@@ -562,7 +568,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const auditComposition = [
     { label: '通过处理', value: auditorApproved, color: '#10B981', textClass: 'text-emerald-600' },
     { label: '驳回处理', value: auditorRejected, color: '#F43F5E', textClass: 'text-rose-600' },
-    { label: '待办处理', value: auditorPending, color: '#94A3B8', textClass: 'text-slate-500' },
+  ];
+  const auditSideItems = [
+    { label: '累计处理', value: auditorTotal, color: '#0F766E', textClass: 'text-teal-700' },
+    ...auditComposition,
   ];
   let auditCompositionCursor = 0;
   const auditDonutGradient =
@@ -1361,16 +1370,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 style={{ background: reportDonutGradient }}
               >
                 <div className="absolute inset-3 rounded-full bg-white border border-slate-100 shadow-inner flex flex-col items-center justify-center">
-                  <span className="text-[10px] font-bold text-slate-400">累计报送量</span>
+                  <span className="text-[10px] font-bold text-slate-400">累计采纳量</span>
                   <span className="text-2xl font-black font-mono text-slate-900 leading-none mt-1">
-                    {reporterSubmittedTotal}
+                    {reporterApproved}
                   </span>
                   <span className="text-[10px] font-bold text-slate-400 mt-0.5">件</span>
                 </div>
               </div>
 
               <div className="flex-1 grid grid-cols-1 gap-1.5 min-w-0">
-                {reportComposition.map((item) => (
+                {reportSideItems.map((item) => (
                   <div
                     key={item.label}
                     className="rounded-lg bg-white border border-slate-100 px-2 py-1.5 flex items-center justify-between"
@@ -1393,18 +1402,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             <div className="rounded-xl bg-white border border-slate-100 p-2.5 grid grid-cols-2 gap-x-2 gap-y-2.5 shadow-2xs">
               <div className="min-w-0 space-y-0.5">
+                <p className="text-[10px] font-medium text-slate-500 truncate">累计报送量</p>
+                <p className="text-sm font-black font-mono text-[#1D58C9] tabular-nums">
+                  {reporterSubmittedTotal}
+                  <span className="ml-0.5 text-[10px] font-normal text-slate-400">件</span>
+                </p>
+              </div>
+              <div className="min-w-0 space-y-0.5 border-l border-slate-100 pl-2">
                 <p className="text-[10px] font-medium text-slate-500 truncate">整体采纳率（%）</p>
                 <p className="text-sm font-black font-mono text-emerald-600 tabular-nums">
                   {reporterOverallPassRate}%
                 </p>
               </div>
-              <div className="min-w-0 space-y-0.5 border-l border-slate-100 pl-2">
+              <div className="min-w-0 space-y-0.5">
                 <p className="text-[10px] font-medium text-slate-500 truncate">首审直通率（%）</p>
                 <p className="text-sm font-black font-mono text-blue-600 tabular-nums">
                   {reporterFirstPassRate}%
                 </p>
               </div>
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 space-y-0.5 border-l border-slate-100 pl-2">
                 <p className="text-[10px] font-medium text-slate-500 truncate">综合得分</p>
                 <p className="text-sm font-black font-mono text-amber-600 tabular-nums truncate">
                   {reporterComprehensiveScore > 0
@@ -1413,13 +1429,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         maximumFractionDigits: 1,
                       })
                     : '--'}
-                  <span className="ml-0.5 text-[10px] font-normal text-slate-400">分</span>
-                </p>
-              </div>
-              <div className="min-w-0 space-y-0.5 border-l border-slate-100 pl-2">
-                <p className="text-[10px] font-medium text-slate-500 truncate">平均得分</p>
-                <p className="text-sm font-black font-mono text-purple-600 tabular-nums">
-                  {reporterAvgScore > 0 ? reporterAvgScore : '--'}
                   <span className="ml-0.5 text-[10px] font-normal text-slate-400">分</span>
                 </p>
               </div>
@@ -1447,7 +1456,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
 
             <div className="flex-1 grid grid-cols-1 gap-1.5 min-w-0">
-              {auditComposition.map((item) => (
+              {auditSideItems.map((item) => (
                 <div
                   key={item.label}
                   className="rounded-lg bg-white border border-slate-100 px-2 py-1.5 flex items-center justify-between"
