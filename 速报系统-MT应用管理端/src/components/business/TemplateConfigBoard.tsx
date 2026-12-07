@@ -2640,28 +2640,7 @@ export const TemplateConfigBoard: React.FC<TemplateConfigBoardProps> = ({
                       <span>清空</span>
                     </button>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const standard = enabledGlobalTemplates.find((t) => t.isPreset);
-                      if (standard) {
-                        applyTemplateFields(standard, `已调用标准模板「${standard.name}」的字段`);
-                        return;
-                      }
-                      setDesignerFields(
-                        isActivation
-                          ? [...standardActivationFields]
-                          : applyFixedFieldRule(standardReportFields, institutionId)
-                      );
-                      showToast('平台暂未设置标准模板，已使用系统默认字段');
-                    }}
-                    className="flex items-center gap-1.5 text-xs text-[#1E5ABB] hover:bg-blue-50 font-medium px-2 py-1 rounded-md transition-colors cursor-pointer"
-                  >
-                    <Wand2 className="w-3.5 h-3.5" />
-                    <span>使用全局标准模板</span>
-                  </button>
-                )}
+                ) : null}
               </div>
 
               {/* Field Rows */}
