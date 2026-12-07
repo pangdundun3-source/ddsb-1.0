@@ -32,11 +32,27 @@ import {
   formatTrendNumber,
   type StatsPeriod,
 } from '../utils/statsTrend';
+import { downloadCsv, formatExportStamp } from '../utils/downloadCsv';
 import type { AuditRecordItem, ReportItem } from '../types';
 import { getOrgById, getOrgSubtreeIds, INITIAL_ORG_NODES } from '../data/externalOrgTree';
 import { HOME_ORG_ID } from '../data/userOrgShared';
 
 type RangePreset = 'd7' | 'd30' | 'd90' | 'custom';
+
+const PRESET_LABELS: Record<RangePreset, string> = {
+  d7: '近7日',
+  d30: '近30日',
+  d90: '近90日',
+  custom: '自定义',
+};
+
+const PERIOD_LABELS: Record<StatsPeriod, string> = {
+  day: '按日',
+  week: '按周',
+  month: '按月',
+  quarter: '按季度',
+  year: '按年',
+};
 
 interface StatsManagementProps {
   reports: ReportItem[];
@@ -472,6 +488,64 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
     { name: '驳回处理', value: stats.auditRejected, color: '#F04453' },
   ];
 
+  const periodPresetLabel =
+    applied.rangePreset === 'custom'
+      ? `自定义（${PERIOD_LABELS[applied.period]} · ${applied.startDate} 至 ${applied.endDate}）`
+      : `${PRESET_LABELS[applied.rangePreset]}（${applied.startDate} 至 ${applied.endDate}）`;
+
+  const handleExportData = () => {
+    const stamp = formatExportStamp();
+    const sheet: Array<Array<string | number>> = [
+      ['统计效能分析导出'],
+      ['统计周期', periodPresetLabel],
+      ['组织范围', orgScopeLabel],
+      ['统计更新', statsUpdatedAt],
+      [],
+      ['一、指标趋势明细'],
+      [
+        '时间',
+        '累计报送量',
+        '累计采纳量',
+        '驳回整改量',
+        '首审直通率',
+        '整体采纳率',
+        '审核处理率',
+        '平均审核耗时',
+      ],
+      ...trendData.map((row) => [
+        row.subLabel ? `${row.label}（${row.subLabel}）` : row.label,
+        `${formatTrendNumber(row.total)} 件`,
+        `${formatTrendNumber(row.passed)} 件`,
+        `${formatTrendNumber(row.rejected)} 件`,
+        `${row.directRate}%`,
+        `${row.passRate}%`,
+        `${row.processRate}%`,
+        `${row.avgTime} 分钟`,
+      ]),
+      [],
+      ['二、报送结构汇总'],
+      ['采纳结构', '件数'],
+      ['累计采纳量', `${formatTrendNumber(stats.adopted)} 件`],
+      ...submitDist.map((item) => [item.name, `${formatTrendNumber(item.value)} 件`]),
+      ['累计报送量', `${formatTrendNumber(stats.totalSubmit)} 件`],
+      ['整体采纳率', `${stats.overallAdoptRate}%`],
+      ['首审直通率', `${stats.firstPassRate}%`],
+      ['报送人员', `${stats.reporters} 人`],
+      ['人均累计报送量', `${stats.perCapitaSubmit} 件`],
+      [],
+      ['三、审核结构汇总'],
+      ['处理类型', '次数'],
+      ['累计处理', `${formatTrendNumber(stats.auditTotal)} 次`],
+      ...auditDist.map((item) => [item.name, `${formatTrendNumber(item.value)} 次`]),
+      ['平均审核耗时', `${stats.avgAuditMinutes} 分钟`],
+      ['审核处理率', `${stats.auditProcessRate}%`],
+      ['审核人员', `${stats.auditors} 人`],
+      ['人均负荷', `${stats.perCapitaLoad} 次`],
+    ];
+    downloadCsv(`统计效能分析_${stamp}.csv`, sheet);
+    showToast('导出成功');
+  };
+
   return (
     <div className="relative space-y-4 animate-in fade-in duration-200 pb-10">
       {toast && (
@@ -517,7 +591,7 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => showToast('已成功导出【统计效能分析报表.xlsx】！')}
+              onClick={handleExportData}
               className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white"
             >
               <Download className="h-3.5 w-3.5" />

@@ -69,6 +69,7 @@ import {
   TREND_POINT_WIDTH_BY_PERIOD,
   TREND_VISIBLE_BY_PERIOD,
 } from '../utils/statsTrend';
+import { downloadCsv, formatExportStamp } from '../utils/downloadCsv';
 
 export type Period = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export type RangePreset = 'd7' | 'd30' | 'd90' | 'custom';
@@ -801,6 +802,94 @@ export const AuditStatistics: React.FC<{ scope: StatisticsScope }> = ({ scope })
     () => periodTrend.map((row) => ({ ...row, total: row.audited })),
     [periodTrend],
   );
+
+  const periodPresetLabel =
+    rangePreset === 'custom'
+      ? `自定义（${PERIOD_LABELS[period]} · ${startDate} 至 ${endDate}）`
+      : `${PRESET_LABELS[rangePreset]}（${startDate} 至 ${endDate}）`;
+
+  const handleExportData = () => {
+    const stamp = formatExportStamp();
+    if (scope === 'submit') {
+      const adoptedTotal = currentSubmitter.taskDistribution.reduce(
+        (sum, item) => sum + item.value,
+        0
+      );
+      const sheet: Array<Array<string | number>> = [
+        ['报送统计导出'],
+        ['统计周期', periodPresetLabel],
+        ['统计更新', statsUpdatedAt],
+        [],
+        ['一、指标趋势明细'],
+        ['时间', '累计报送量', '累计采纳量', '驳回整改量', '首审直通率', '整体采纳率'],
+        ...periodTrend.map((row) => [
+          row.subLabel ? `${row.label}（${row.subLabel}）` : row.label,
+          `${formatTrendNumber(row.total)} 件`,
+          `${formatTrendNumber(row.passed)} 件`,
+          `${formatTrendNumber(row.rejected)} 件`,
+          `${row.directRate}%`,
+          `${row.passRate}%`,
+        ]),
+        [],
+        ['二、报送结构汇总'],
+        ['指标', '数值'],
+        ['累计采纳量', `${formatTrendNumber(adoptedTotal)} 件`],
+        ...currentSubmitter.taskDistribution.map((item) => [
+          item.name,
+          `${formatTrendNumber(item.value)} 件`,
+        ]),
+        ['累计报送量', `${formatTrendNumber(currentSubmitter.totalSubmit)} 件`],
+        ['整体采纳率', currentSubmitter.overallPassRate],
+        ['首审直通率', currentSubmitter.oncePassRate],
+        [
+          '综合得分',
+          typeof currentSubmitter.totalScore === 'number'
+            ? `${currentSubmitter.totalScore.toLocaleString('zh-CN', {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+              })} 分`
+            : String(currentSubmitter.totalScore),
+        ],
+      ];
+      downloadCsv(`报送统计_${stamp}.csv`, sheet);
+      showToast('导出成功');
+      return;
+    }
+
+    const sheet: Array<Array<string | number>> = [
+      ['审核统计导出'],
+      ['统计周期', periodPresetLabel],
+      ['统计更新', statsUpdatedAt],
+      [],
+      ['一、指标趋势明细'],
+      ['时间', '累计处理', '通过处理', '驳回处理', '审核处理率', '平均审核耗时'],
+      ...auditorTrendData.map((row) => [
+        row.subLabel ? `${row.label}（${row.subLabel}）` : row.label,
+        `${formatTrendNumber(row.total)} 次`,
+        `${formatTrendNumber(row.passed)} 次`,
+        `${formatTrendNumber(row.rejected)} 次`,
+        `${row.processRate}%`,
+        `${row.avgTime} 分钟`,
+      ]),
+      [],
+      ['二、审核结构汇总'],
+      ['指标', '数值'],
+      ['累计处理', `${formatTrendNumber(currentAuditor.auditTotal)} 次`],
+      ...currentAuditor.taskDistribution.map((item) => [
+        item.name,
+        `${formatTrendNumber(item.value)} 次`,
+      ]),
+      ['审核处理率', currentAuditor.processRate],
+      ['平均审核耗时', `${avgAuditResponse.value} ${avgAuditResponse.unit}`],
+      [
+        '处理构成',
+        `通过 ${currentAuditor.auditBreakdown.passed} · 驳回 ${currentAuditor.auditBreakdown.rejected}`,
+      ],
+    ];
+    downloadCsv(`审核统计_${stamp}.csv`, sheet);
+    showToast('导出成功');
+  };
+
   const trendNeedsHScroll = periodTrend.length > TREND_VISIBLE_BY_PERIOD[period];
   const trendChartMinWidth = trendNeedsHScroll
     ? periodTrend.length * TREND_POINT_WIDTH_BY_PERIOD[period]
@@ -907,7 +996,8 @@ export const AuditStatistics: React.FC<{ scope: StatisticsScope }> = ({ scope })
               </button>
             </div>
             <button
-              onClick={() => showToast('已成功导出【统计管理与多维效能分析报表.xlsx】！')}
+              type="button"
+              onClick={handleExportData}
               className="px-3.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg border border-emerald-200 shadow-2xs flex items-center space-x-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-emerald-600" />

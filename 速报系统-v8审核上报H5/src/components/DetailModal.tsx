@@ -1320,8 +1320,8 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                       value={auditPassComment}
                       maxLength={100}
                       onChange={(e) => setAuditPassComment(e.target.value.slice(0, 100))}
-                      placeholder="评语（可选）"
-                      aria-label="审核评语"
+                      placeholder="请输入审核意见"
+                      aria-label="审核意见"
                       className="w-full px-2.5 pt-2 pb-1 border-0 bg-transparent text-xs text-slate-700 focus:outline-none resize-none placeholder:text-slate-400"
                     />
                     <div className="px-2.5 pb-1 text-right text-[10px] tabular-nums text-slate-400 leading-none">
@@ -1461,8 +1461,8 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                       value={auditPassComment}
                       maxLength={100}
                       onChange={(e) => setAuditPassComment(e.target.value.slice(0, 100))}
-                      placeholder="请输入评语（可选）"
-                      aria-label="审核评语"
+                      placeholder="请输入审核意见"
+                      aria-label="审核意见"
                       className="w-full px-3 pt-2.5 pb-1 border-0 bg-transparent text-xs text-slate-700 focus:outline-none resize-none placeholder:text-slate-400"
                     />
                     <div className="px-3 pb-1.5 text-right text-[10px] tabular-nums text-slate-400 leading-none">

@@ -148,8 +148,8 @@ export const AuditDecisionConsole: React.FC<AuditDecisionConsoleProps> = ({
                 value={passComment}
                 maxLength={100}
                 onChange={(e) => setPassComment?.(e.target.value.slice(0, 100))}
-                placeholder="请输入评语"
-                aria-label="审核评语"
+                placeholder="请输入审核意见"
+                aria-label="审核意见"
                 className="w-full px-3 pt-2 pb-1 border-0 bg-transparent text-xs text-slate-700 outline-none resize-none placeholder:text-slate-400"
               />
               <div className="px-3 pb-1.5 text-right text-[10px] tabular-nums text-slate-400 leading-none">
