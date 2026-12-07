@@ -764,12 +764,18 @@ export default function App() {
           isCreatingNewReport ||
           !!editingReport ||
           !!profileSubPage ||
+          isProfileDetail ||
+          isActivationDetail ||
           isActivationH5View
         }
         onBack={() => {
           if (isActivationH5View) {
             setIsActivationH5View(false);
             setIsOfficialAccount(true);
+          } else if (isProfileDetail) {
+            setIsProfileDetail(false);
+          } else if (isActivationDetail) {
+            setIsActivationDetail(false);
           } else if (viewMode === 'notifications') {
             setViewMode('main');
             setProfileSubPage(null);

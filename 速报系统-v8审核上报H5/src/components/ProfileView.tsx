@@ -782,9 +782,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       user.subDepartment && user.subDepartment !== '西坝区网格03' ? user.subDepartment : '西坝区环保局'
     }`;
 
-    const detailPanel = (
-      <DetailBottomSheet open onClose={() => setShowUserDetail(false)} zIndexClassName="z-[70]">
-        <div className="relative flex-1 min-h-0 p-3.5 space-y-3 overflow-y-auto bg-slate-50">
+    // 个人卡片详情：整页进入，不用底部弹出层
+    return (
+      <div className="relative flex-1 min-h-0 p-3.5 space-y-3 overflow-y-auto bg-slate-50">
         {orgSwitcherSheet}
         {identitySwitcherSheet}
 
@@ -1043,15 +1043,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <p className="font-semibold">台中市网信办 · 个人基础信息服务</p>
           <p className="font-mono">更新时间：2026-08-13 09:15:00</p>
         </div>
-        </div>
-      </DetailBottomSheet>
-    );
-
-    return (
-      <>
-        <div className="flex-1 bg-slate-50" aria-hidden />
-        {phoneScreenEl ? createPortal(detailPanel, phoneScreenEl) : detailPanel}
-      </>
+      </div>
     );
   }
 

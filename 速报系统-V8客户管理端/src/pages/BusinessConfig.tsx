@@ -9916,7 +9916,6 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
             <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-bold text-gray-800">选择全局标准模板</div>
-                <div className="text-[11px] text-gray-400 mt-0.5">选择后点击确认，将复制其字段到当前表单</div>
               </div>
               <button
                 type="button"

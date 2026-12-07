@@ -910,9 +910,9 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       '累计处理',
       '通过处理',
       '驳回处理',
-      '审核处理率',
-      '已办',
-      '待办',
+      '审核处理率(%)',
+      '已办(件)',
+      '到达(件)',
       '人均负荷',
       '平均审核耗时',
     ];
@@ -925,8 +925,8 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       `${row.passedCount} 次`,
       `${row.rejectedCount} 次`,
       `${row.auditProcessRate}%`,
-      `${row.totalAudited} 次`,
-      `${Math.max(0, row.reportedCount - row.totalAudited)} 次`,
+      `${row.totalAudited} 件`,
+      `${row.reportedCount} 件`,
       `${row.perCapitaLoad} 次`,
       `${row.avgResponseMin} 分钟`,
     ]);
@@ -1640,7 +1640,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                       <th className="w-24 px-3 py-3.5 text-center font-semibold">全域排名</th>
                       <th className="px-3 py-3.5 font-semibold">人员 / 组织节点 / 群组</th>
                       <th className="px-3 py-3.5 text-center font-semibold">累计处理 (通过处理/驳回处理)</th>
-                      <th className="px-3 py-3.5 text-center font-semibold">审核处理率 (已办/待办)</th>
+                      <th className="px-3 py-3.5 text-center font-semibold">审核处理率 (已办/到达)</th>
                       <th className="px-3 py-3.5 text-center font-semibold">人均负荷</th>
                       <th className="px-3 py-3.5 text-center font-semibold">平均审核耗时</th>
                     </tr>
@@ -1669,12 +1669,16 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                             <span className="font-medium text-[#E11D48]">驳回处理 {row.rejectedCount}</span>
                           </div>
                         </td>
-                          <td className="px-3 py-3.5 text-center">
-                            <div className="font-mono text-xs font-bold text-[#08B889]">{row.auditProcessRate}%</div>
-                          <div className="mt-0.5 font-mono text-[11px] text-slate-400">
-                              已办 {row.totalAudited} / 待办 {Math.max(0, row.reportedCount - row.totalAudited)} 次
-                          </div>
-                        </td>
+                          <td className={`px-3 py-3.5 text-center ${auditorSort === 'rate' ? 'bg-emerald-50/40' : ''}`}>
+                            <div className="font-mono text-xs font-bold text-[#08B889]">
+                              {row.auditProcessRate}%
+                            </div>
+                            <div className="mt-0.5 font-mono text-[11px] text-slate-400">
+                              已办 {row.totalAudited} 件
+                              <span className="mx-1 text-slate-300">/</span>
+                              到达 {row.reportedCount} 件
+                            </div>
+                          </td>
                           <td className="px-3 py-3.5 text-center">
                             <div className="font-mono text-xs font-bold text-[#F5A400]">{row.perCapitaLoad} 次</div>
                             <div className="mt-0.5 text-[11px] text-slate-400">日均处理量</div>
