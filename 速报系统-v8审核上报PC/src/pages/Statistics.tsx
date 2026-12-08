@@ -850,6 +850,7 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
               })} 分`
             : String(currentSubmitter.totalScore),
         ],
+        ['平均得分', `${currentSubmitter.avgScore} 分`],
       ];
       downloadCsv(`报送统计_${stamp}.csv`, sheet);
       showToast('导出成功');
@@ -880,6 +881,8 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
         `${formatTrendNumber(item.value)} 次`,
       ]),
       ['审核处理率', currentAuditor.processRate],
+      ['已办', `${currentAuditor.processRateNumerator} 件`],
+      ['送达', `${currentAuditor.processRateDenominator} 件`],
       ['平均审核耗时', `${avgAuditResponse.value} ${avgAuditResponse.unit}`],
       [
         '处理构成',
@@ -1504,7 +1507,7 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
                 </div>
               </div>
 
-              {/* 底部指标卡片: 平均审核耗时、审核处理率 (严格对标截图) */}
+              {/* 底部指标卡片: 平均审核耗时、审核处理率 (已办/送达) */}
               <div className="bg-slate-50/70 rounded-2xl p-3.5 border border-slate-200/70 grid grid-cols-2 gap-3 text-xs">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-gray-600 text-xs font-medium">平均审核耗时</span>
@@ -1513,11 +1516,18 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
                     <span className="text-[10px] font-normal text-gray-500">{avgAuditResponse.unit}</span>
                   </span>
                 </div>
-                <div className="flex items-center justify-between border-l border-slate-200/60 pl-3 px-1">
-                  <span className="text-gray-600 text-xs font-medium">审核处理率(%)</span>
-                  <span className="text-sm font-black font-mono text-blue-600">
-                    {currentAuditor.processRate}
-                  </span>
+                <div className="flex flex-col justify-center gap-0.5 border-l border-slate-200/60 pl-3 px-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600 text-xs font-medium">审核处理率(%)</span>
+                    <span className="text-sm font-black font-mono text-blue-600">
+                      {currentAuditor.processRate}
+                    </span>
+                  </div>
+                  <div className="text-right font-mono text-[11px] text-slate-400">
+                    已办 {currentAuditor.processRateNumerator} 件
+                    <span className="mx-1 text-slate-300">/</span>
+                    送达 {currentAuditor.processRateDenominator} 件
+                  </div>
                 </div>
               </div>
             </div>

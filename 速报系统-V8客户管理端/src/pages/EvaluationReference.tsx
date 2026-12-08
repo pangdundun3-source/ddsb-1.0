@@ -150,7 +150,7 @@ interface AuditorRow {
   passedCount: number;
   rejectedCount: number;
   auditProcessRate: number;
-  /** 人均负荷：考核周期内日均处理量（次） */
+  /** 人均负荷：累计处理 / 人数（人员维度分母为 1） */
   perCapitaLoad: number;
   avgResponseMin: number;
   avgScore: number;
@@ -352,7 +352,7 @@ const auditorRecords: AuditorRow[] = orgRecords.flatMap((org, i) =>
       passedCount: totalAudited - rejectedCount,
       rejectedCount,
       auditProcessRate: round1((totalAudited / reportedCount) * 100),
-      perCapitaLoad: round1(totalAudited / EVAL_PERIOD_DAYS),
+      perCapitaLoad: totalAudited,
       avgResponseMin: round1(6.5 + i * 0.7 + j * 1.8 + r * 2),
       avgScore,
       grade: gradeForScore(avgScore),
@@ -760,9 +760,9 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
         '首审直通率(%)',
         '首审直通通过件数',
         '整体采纳率(%)',
+        '整体采纳通过件数',
         '平均审核耗时',
         '审核处理率(%)',
-        '综合得分',
       ];
       const rows = sortedOrgs.map((row, index) => {
         const directCount = Math.round((row.total * row.directRate) / 100);
@@ -782,9 +782,9 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
           row.directRate,
           directCount,
           row.passRate,
+          row.adopted,
           `${row.avgTime} 分钟`,
           getProcessRate(row),
-          row.score,
         ];
       });
       downloadCsv(`组织节点考核_${stamp}.csv`, headers, rows);
@@ -813,12 +813,12 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
         '首审直通率(%)',
         '首审直通通过件数',
         '整体采纳率(%)',
+        '整体采纳通过件数',
         '平均审核耗时',
         '审核处理率(%)',
         '转办闭环率(%)',
         '办结件数',
         '转办件数',
-        '综合得分',
       ];
       const rows = sortedGroups.map((row, index) => {
         const directCount = Math.round((row.total * row.directRate) / 100);
@@ -839,12 +839,12 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
           row.directRate,
           directCount,
           row.passRate,
+          row.adopted,
           `${row.avgTime} 分钟`,
           getProcessRate(row),
           row.closedRate,
           closedCount,
           transferTotal,
-          row.score,
         ];
       });
       downloadCsv(`群组考核_${stamp}.csv`, headers, rows);
@@ -1681,7 +1681,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                           </td>
                           <td className="px-3 py-3.5 text-center">
                             <div className="font-mono text-xs font-bold text-[#F5A400]">{row.perCapitaLoad} 次</div>
-                            <div className="mt-0.5 text-[11px] text-slate-400">日均处理量</div>
+                            <div className="mt-0.5 text-[11px] text-slate-400">累计处理 / 1 人</div>
                           </td>
                           <td className="px-3 py-3.5 text-center">
                             <div className="font-mono text-xs font-bold text-[#8C3BE0]">{row.avgResponseMin} 分钟</div>

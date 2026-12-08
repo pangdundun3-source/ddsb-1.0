@@ -190,10 +190,6 @@ export default function App() {
             onDeleteReport={handleDeleteReport}
             onApproveAudit={handleApproveAudit}
             onRejectAudit={handleRejectAudit}
-            notifications={notifications}
-            onMarkNotificationsRead={markNotificationsRead}
-            onOpenNotification={openNotificationTarget}
-            onOpenMessageCenter={openMessageCenter}
           />
         )}
 

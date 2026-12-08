@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PageId, ReportItem, OrgItem, ReportTemplateInput, NotificationItem } from '../types';
+import { PageId, ReportItem, OrgItem, ReportTemplateInput } from '../types';
 import {
   ChevronRight,
   ChevronLeft,
@@ -23,7 +23,6 @@ import {
 import { AuditStatusBadge } from '../components/AuditStatusBadge';
 import { ReportOriginBadge } from '../components/ReportOriginBadge';
 import { getOrganizationPathText } from '../components/OrgPathDisplay';
-import { HomeNotificationPanel } from '../components/HomeNotificationPanel';
 import { getAuditArrivedAt, getRejectTime } from '../services/reportWorkflowService';
 import { AuditDetail } from './AuditDetail';
 import { ReportDetail } from './ReportDetail';
@@ -51,10 +50,6 @@ interface HomeProps {
     isBatch?: boolean,
     batchIds?: number[]
   ) => void;
-  notifications: NotificationItem[];
-  onMarkNotificationsRead: (ids: string[]) => void;
-  onOpenNotification: (item: NotificationItem) => void;
-  onOpenMessageCenter: (tab?: 'unread' | 'read') => void;
 }
 
 type TodoTab = 'audit' | 'submit';
@@ -250,10 +245,6 @@ export const Home: React.FC<HomeProps> = ({
   currentRoleTitle = '超级管理员',
   currentOrgName,
   userRole,
-  notifications,
-  onMarkNotificationsRead,
-  onOpenNotification,
-  onOpenMessageCenter
 }) => {
   const roleMode = userRole ?? resolveRoleMode(currentRoleTitle);
   const showReporter = roleMode === 'all' || roleMode === 'reporter';
@@ -283,8 +274,6 @@ export const Home: React.FC<HomeProps> = ({
   const realPendingAudits = reports.filter((r) => r.auditStatus === '待审核');
   const pendingAudits =
     realPendingAudits.length > 0 ? realPendingAudits : (INITIAL_PENDING_AUDITS as unknown as ReportItem[]);
-  const unreadCount = notifications.filter((n) => n.isUnread).length;
-
   const auditTotalPages = Math.ceil(pendingAudits.length / PAGE_SIZE) || 1;
   const submitTotalPages = Math.ceil(rejectedReports.length / PAGE_SIZE) || 1;
   const pagedAudits = pendingAudits.slice((auditPage - 1) * PAGE_SIZE, auditPage * PAGE_SIZE);
@@ -311,13 +300,6 @@ export const Home: React.FC<HomeProps> = ({
     ...(showReporter
       ? [{ key: 'submit', label: '被驳回待修改', value: rejectedReports.length, tone: 'text-rose-600', onClick: () => onNavigate('report-summary', 'rejected') }]
       : []),
-    {
-      key: 'unread',
-      label: '未读消息',
-      value: unreadCount,
-      tone: 'text-amber-500',
-      onClick: () => onOpenMessageCenter('unread')
-    }
   ];
 
   const shortcuts: { key: PageId; label: string; icon: React.ElementType; tone: string }[] = [
@@ -408,7 +390,13 @@ export const Home: React.FC<HomeProps> = ({
         </nav>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] gap-5 items-stretch">
+      <div
+        className={`grid grid-cols-1 gap-5 items-stretch ${
+          showReporter
+            ? 'lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]'
+            : ''
+        }`}
+      >
         {/* 待办 */}
         <section
           id="home-todo-section"
@@ -631,11 +619,10 @@ export const Home: React.FC<HomeProps> = ({
           </div>
         </section>
 
-        {/* 右侧栏 */}
-        <div className="flex flex-col gap-5">
-          {showReporter && (
-            <section className="bg-white rounded-xl border border-slate-200 shrink-0">
-              <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
+        {showReporter && (
+          <div className="flex h-full min-h-0 flex-col">
+            <section className="flex h-full min-h-0 flex-1 flex-col bg-white rounded-xl border border-slate-200">
+              <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 shrink-0">
                 <h3 className="font-bold text-sm text-slate-900 shrink-0">快速上报</h3>
                 <button
                   onClick={() => onOpenNewReport?.()}
@@ -645,7 +632,7 @@ export const Home: React.FC<HomeProps> = ({
                   新建报送
                 </button>
               </div>
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-slate-100 flex-1 min-h-0">
                 {TEMPLATE_SHORTCUTS.filter((tpl) => {
                   const preset = PRESET_REPORT_TEMPLATES.find(
                     (item) => item.id === tpl.build().templateId
@@ -707,16 +694,8 @@ export const Home: React.FC<HomeProps> = ({
                 })}
               </ul>
             </section>
-          )}
-
-          <HomeNotificationPanel
-            notifications={notifications}
-            onMarkRead={onMarkNotificationsRead}
-            onOpenTarget={onOpenNotification}
-            onViewAll={onOpenMessageCenter}
-            className="flex-1"
-          />
-        </div>
+          </div>
+        )}
       </div>
 
       {deleteTarget && (
