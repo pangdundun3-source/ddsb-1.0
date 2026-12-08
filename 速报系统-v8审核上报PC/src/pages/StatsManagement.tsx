@@ -33,6 +33,7 @@ import {
   type StatsPeriod,
 } from '../utils/statsTrend';
 import { downloadCsv, formatExportStamp } from '../utils/downloadCsv';
+import { exportStatsManagementPdf } from '../utils/statsPdfExport';
 import type { AuditRecordItem, ReportItem } from '../types';
 import { getOrgById, getOrgSubtreeIds, INITIAL_ORG_NODES } from '../data/externalOrgTree';
 import { HOME_ORG_ID } from '../data/userOrgShared';
@@ -292,6 +293,7 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
   const [toast, setToast] = useState<string | null>(null);
   const [statsUpdatedAt, setStatsUpdatedAt] = useState(() => formatStatsClock());
   const [refreshingStats, setRefreshingStats] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [reportLines, setReportLines] = useState({
     total: true,
     passed: true,
@@ -546,6 +548,49 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
     showToast('导出成功');
   };
 
+  const handleExportPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    showToast('正在导出…');
+    try {
+      await exportStatsManagementPdf({
+        periodLabel: periodPresetLabel,
+        orgScopeLabel,
+        fileStamp: formatExportStamp(),
+        period: applied.period,
+        trendRows: trendData,
+        lines: reportLines,
+        reportDonut: submitDist,
+        reportAdoptedTotal: stats.adopted,
+        reportFooter: [
+          { label: '累计报送量', value: `${stats.totalSubmit}件`, color: '#1D58C9' },
+          { label: '整体采纳率', value: `${stats.overallAdoptRate}%`, color: '#08B889' },
+          { label: '首审直通率', value: `${stats.firstPassRate}%`, color: '#1D58C9' },
+          { label: '报送人员', value: `${stats.reporters}人`, color: '#8656F4' },
+          { label: '人均累计报送量', value: `${stats.perCapitaSubmit}件`, color: '#F5A400' },
+        ],
+        auditDonut: auditDist,
+        auditTotal: stats.auditTotal,
+        auditSideItems: [
+          { name: '累计处理', value: stats.auditTotal, color: '#0F766E' },
+          ...auditDist,
+        ],
+        auditFooter: [
+          { label: '平均审核耗时', value: `${stats.avgAuditMinutes}分钟`, color: '#08B889' },
+          { label: '审核处理率', value: `${stats.auditProcessRate}%`, color: '#1D58C9' },
+          { label: '审核人员', value: `${stats.auditors}人`, color: '#8656F4' },
+          { label: '人均负荷', value: `${stats.perCapitaLoad}次`, color: '#F5A400' },
+        ],
+      });
+      showToast('导出成功');
+    } catch (error) {
+      const message = error instanceof Error && error.message ? error.message : '导出失败，请重试';
+      showToast(message);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
     <div className="relative space-y-4 animate-in fade-in duration-200 pb-10">
       {toast && (
@@ -583,11 +628,13 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => showToast('已导出统计效能分析 PDF（演示）')}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1D58C9] px-3 text-xs font-semibold text-white"
+              onClick={handleExportPdf}
+              disabled={exportingPdf}
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1D58C9] px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              title="导出当前图表为 PDF"
             >
               <FileText className="h-3.5 w-3.5" />
-              导出PDF
+              {exportingPdf ? '导出中…' : '导出PDF'}
             </button>
             <button
               type="button"
