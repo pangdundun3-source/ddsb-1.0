@@ -802,7 +802,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     // 个人卡片详情：整页进入，不用底部弹出层
     return (
       <div className="relative flex-1 min-h-0 p-3.5 space-y-3 overflow-y-auto bg-slate-50">
-        {orgSwitcherSheet}
         {identitySwitcherSheet}
 
         {/* User Badge Profile Header Card */}
@@ -820,28 +819,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="mt-2 text-[11px] text-sky-50/95">
                   <div className="flex items-start gap-1 min-w-0">
                     <Building2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-sky-100" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="min-w-0">
-                          组织节点{' '}
-                          <span className="font-semibold text-white break-all">{ownedInstitution}</span>
-                        </span>
-                        {canSwitchOrg && (
-                          <button
-                            type="button"
-                            onClick={openOrgSwitcher}
-                            className="shrink-0 rounded-lg bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white border border-white/25 hover:bg-white/25"
-                          >
-                            切换
-                          </button>
-                        )}
-                      </div>
-                      {canSwitchOrg && (
-                        <p className="mt-1 text-[10px] text-sky-100/80">
-                          可切换机构 {orgOptions.length} 个
-                        </p>
-                      )}
-                    </div>
+                    <span className="min-w-0">
+                      组织节点{' '}
+                      <span className="font-semibold text-white break-all">{ownedInstitution}</span>
+                    </span>
                   </div>
                 </div>
               </div>
