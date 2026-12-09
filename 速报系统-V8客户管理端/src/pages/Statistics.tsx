@@ -1040,16 +1040,9 @@ export const Statistics: React.FC<StatisticsProps> = ({ onNavigate }) => {
               </div>
             </div>
 
-            {/* Right Legend Items：累计处理 + 通过/驳回 */}
+            {/* Right Legend Items：通过/驳回（累计处理见环心） */}
             <div className="flex-1 space-y-2.5 text-xs">
-              {[
-                {
-                  name: '累计处理',
-                  displayVal: `${auditorTotalCount.toLocaleString()} 次`,
-                  color: '#0F766E',
-                },
-                ...auditorDonutData,
-              ].map((item) => (
+              {auditorDonutData.map((item) => (
                 <div key={item.name} className="flex items-center justify-between">
                   <div className="flex items-center space-x-1.5">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }}></span>

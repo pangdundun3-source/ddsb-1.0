@@ -533,7 +533,7 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
       ['整体采纳率', `${stats.overallAdoptRate}%`],
       ['首审直通率', `${stats.firstPassRate}%`],
       ['报送人员', `${stats.reporters} 人`],
-      ['人均累计报送量', `${stats.perCapitaSubmit} 件`],
+      ['人均报送量', `${stats.perCapitaSubmit} 件`],
       [],
       ['三、审核结构汇总'],
       ['处理类型', '次数'],
@@ -567,14 +567,11 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
           { label: '整体采纳率', value: `${stats.overallAdoptRate}%`, color: '#08B889' },
           { label: '首审直通率', value: `${stats.firstPassRate}%`, color: '#1D58C9' },
           { label: '报送人员', value: `${stats.reporters}人`, color: '#8656F4' },
-          { label: '人均累计报送量', value: `${stats.perCapitaSubmit}件`, color: '#F5A400' },
+          { label: '人均报送量', value: `${stats.perCapitaSubmit}件`, color: '#F5A400' },
         ],
         auditDonut: auditDist,
         auditTotal: stats.auditTotal,
-        auditSideItems: [
-          { name: '累计处理', value: stats.auditTotal, color: '#0F766E' },
-          ...auditDist,
-        ],
+        auditSideItems: auditDist,
         auditFooter: [
           { label: '平均审核耗时', value: `${stats.avgAuditMinutes}分钟`, color: '#08B889' },
           { label: '审核处理率', value: `${stats.auditProcessRate}%`, color: '#1D58C9' },
@@ -949,16 +946,12 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
           data={submitDist}
           total={stats.adopted}
           centerLabel="累计采纳量"
-          sideItems={[
-            { name: '累计采纳量', value: stats.adopted, color: '#08B889' },
-            ...submitDist,
-          ]}
           footer={[
             { label: '累计报送量', value: `${stats.totalSubmit}件`, color: '#1D58C9' },
             { label: '整体采纳率', value: `${stats.overallAdoptRate}%`, color: '#08B889' },
             { label: '首审直通率', value: `${stats.firstPassRate}%`, color: '#1D58C9' },
             { label: '报送人员', value: `${stats.reporters}人`, color: '#8656F4' },
-            { label: '人均累计报送量', value: `${stats.perCapitaSubmit}件`, color: '#F5A400' },
+            { label: '人均报送量', value: `${stats.perCapitaSubmit}件`, color: '#F5A400' },
           ]}
         />
         <DonutPanel
@@ -968,10 +961,6 @@ export const StatsManagement: React.FC<StatsManagementProps> = ({
           total={stats.auditTotal}
           centerLabel="累计处理"
           unit="次"
-          sideItems={[
-            { name: '累计处理', value: stats.auditTotal, color: '#0F766E' },
-            ...auditDist,
-          ]}
           footer={[
             { label: '平均审核耗时', value: `${stats.avgAuditMinutes}分钟`, color: '#08B889' },
             { label: '审核处理率', value: `${stats.auditProcessRate}%`, color: '#1D58C9' },

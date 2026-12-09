@@ -525,10 +525,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     { label: '首发', value: reporterAdoptedFirst, color: '#08B889', textClass: 'text-emerald-600' },
     { label: '其他', value: reporterAdoptedOther, color: '#94A3B8', textClass: 'text-slate-500' },
   ];
-  const reportSideItems = [
-    { label: '累计采纳量', value: reporterApproved, color: '#08B889', textClass: 'text-emerald-700' },
-    ...reportComposition,
-  ];
   let reportCompositionCursor = 0;
   const reportDonutGradient =
     reporterApproved > 0
@@ -568,10 +564,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const auditComposition = [
     { label: '通过处理', value: auditorApproved, color: '#10B981', textClass: 'text-emerald-600' },
     { label: '驳回处理', value: auditorRejected, color: '#F43F5E', textClass: 'text-rose-600' },
-  ];
-  const auditSideItems = [
-    { label: '累计处理', value: auditorTotal, color: '#0F766E', textClass: 'text-teal-700' },
-    ...auditComposition,
   ];
   let auditCompositionCursor = 0;
   const auditDonutGradient =
@@ -1315,7 +1307,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
 
           {draftTimeFilter === '自定义' && (
-            <div className="pt-2 border-t border-slate-100 space-y-1.5">
+            <div className="pt-2 border-t border-slate-100">
               <div className="flex items-center space-x-2 text-xs">
                 <div className="flex-1 flex items-center bg-white border border-slate-200/90 rounded-xl px-2.5 py-1.5 focus-within:border-blue-500 transition-all">
                   <input
@@ -1339,11 +1331,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   />
                 </div>
               </div>
-              <p className="text-[10px] text-slate-400 px-0.5">
-                {draftCustomStartDate
-                  ? `可选结束日：${customEndMin || draftCustomStartDate} ~ ${customEndMax}（最多 ${CUSTOM_MAX_DAYS} 天）`
-                  : `自定义区间最多 ${CUSTOM_MAX_DAYS} 天`}
-              </p>
             </div>
           )}
         </div>
@@ -1369,7 +1356,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
 
               <div className="flex-1 grid grid-cols-1 gap-1.5 min-w-0">
-                {reportSideItems.map((item) => (
+                {reportComposition.map((item) => (
                   <div
                     key={item.label}
                     className="rounded-lg bg-white border border-slate-100 px-2 py-1.5 flex items-center justify-between"
@@ -1446,7 +1433,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
 
             <div className="flex-1 grid grid-cols-1 gap-1.5 min-w-0">
-              {auditSideItems.map((item) => (
+              {auditComposition.map((item) => (
                 <div
                   key={item.label}
                   className="rounded-lg bg-white border border-slate-100 px-2 py-1.5 flex items-center justify-between"

@@ -1249,17 +1249,9 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
                     </div>
                   </div>
 
-                  {/* 右侧列表：累计采纳量 + 重复/首发/其他 */}
+                  {/* 右侧列表：重复/首发/其他（累计采纳量见环心） */}
                   <div className="flex-1 w-full space-y-2">
-                    {[
-                      {
-                        name: '累计采纳量',
-                        value: currentSubmitter.taskDistribution.reduce((sum, item) => sum + item.value, 0),
-                        color: '#08B889',
-                        textColor: 'text-emerald-700',
-                      },
-                      ...currentSubmitter.taskDistribution,
-                    ].map((item, idx) => (
+                    {currentSubmitter.taskDistribution.map((item, idx) => (
                       <div
                         key={idx}
                         className="flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/80 transition-colors px-3 py-2 rounded-xl border border-slate-100/90 text-xs"
@@ -1477,17 +1469,9 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
                   </div>
                 </div>
 
-                {/* 右侧状态列表：累计处理 + 通过/驳回 */}
+                {/* 右侧状态列表：通过/驳回（累计处理见环心） */}
                 <div className="flex-1 w-full space-y-2">
-                  {[
-                    {
-                      name: '累计处理',
-                      value: currentAuditor.auditTotal,
-                      color: '#0F766E',
-                      textColor: 'text-teal-700',
-                    },
-                    ...currentAuditor.taskDistribution,
-                  ].map((item, idx) => (
+                  {currentAuditor.taskDistribution.map((item, idx) => (
                     <div
                       key={idx}
                       className="flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/80 transition-colors px-3 py-2 rounded-xl border border-slate-100/90 text-xs"
@@ -1507,7 +1491,7 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
                 </div>
               </div>
 
-              {/* 底部指标卡片: 平均审核耗时、审核处理率 (已办/送达) */}
+              {/* 底部指标卡片: 平均审核耗时、审核处理率 */}
               <div className="bg-slate-50/70 rounded-2xl p-3.5 border border-slate-200/70 grid grid-cols-2 gap-3 text-xs">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-gray-600 text-xs font-medium">平均审核耗时</span>
@@ -1516,18 +1500,11 @@ export const Statistics: React.FC<{ scope: StatisticsScope }> = ({ scope }) => {
                     <span className="text-[10px] font-normal text-gray-500">{avgAuditResponse.unit}</span>
                   </span>
                 </div>
-                <div className="flex flex-col justify-center gap-0.5 border-l border-slate-200/60 pl-3 px-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-600 text-xs font-medium">审核处理率(%)</span>
-                    <span className="text-sm font-black font-mono text-blue-600">
-                      {currentAuditor.processRate}
-                    </span>
-                  </div>
-                  <div className="text-right font-mono text-[11px] text-slate-400">
-                    已办 {currentAuditor.processRateNumerator} 件
-                    <span className="mx-1 text-slate-300">/</span>
-                    送达 {currentAuditor.processRateDenominator} 件
-                  </div>
+                <div className="flex items-center justify-between border-l border-slate-200/60 pl-3 px-1">
+                  <span className="text-gray-600 text-xs font-medium">审核处理率(%)</span>
+                  <span className="text-sm font-black font-mono text-blue-600">
+                    {currentAuditor.processRate}
+                  </span>
                 </div>
               </div>
             </div>

@@ -752,10 +752,7 @@ export const exportStatsManagementPdf = async (
     total: auditTotal,
     centerLabel: '累计处理',
     unit: '次',
-    sideItems: auditSideItems ?? [
-      { name: '累计处理', value: auditTotal, color: '#0F766E' },
-      ...auditDonut,
-    ],
+    sideItems: auditSideItems ?? auditDonut,
     footer: auditFooter,
   });
 
