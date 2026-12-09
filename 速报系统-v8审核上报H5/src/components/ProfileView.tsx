@@ -714,13 +714,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     >
                       <div className="flex items-center gap-3">
                         <div
-                          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border ${
+                          className={`w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0 border ${
                             active
-                              ? 'bg-blue-600 border-blue-600 text-white'
-                              : 'bg-slate-50 border-slate-200 text-slate-400'
+                              ? 'border-blue-500 bg-blue-100 text-blue-700'
+                              : 'border-slate-200 bg-slate-50 text-slate-500'
                           }`}
                         >
-                          <User className="w-4 h-4" />
+                          {user.avatarUrl ? (
+                            <img
+                              src={user.avatarUrl}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-[15px] font-extrabold leading-none">
+                              {user.name?.[0] || '用'}
+                            </span>
+                          )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -729,7 +739,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                                 active ? 'text-blue-700' : 'text-slate-800'
                               }`}
                             >
-                              {item.title}
+                              {user.name}
                             </span>
                             <span
                               className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -740,6 +750,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                             >
                               {item.scopeTag}
                             </span>
+                          </div>
+                          <div
+                            className={`mt-0.5 text-[12px] font-semibold truncate ${
+                              active ? 'text-blue-600/80' : 'text-slate-500'
+                            }`}
+                          >
+                            {item.title}
                           </div>
                         </div>
                         <span
