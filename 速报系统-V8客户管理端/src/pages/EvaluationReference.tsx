@@ -59,18 +59,18 @@ const PRESET_RANGES: Record<Exclude<RangePreset, 'custom'>, { start: string; end
 };
 
 /**
- * 自定义弹窗各粒度默认区间（与改版前外层一致）：
+ * 自定义弹窗各粒度默认区间（与统计管理一致）：
  * 按日近 7 日；周/月/季/年默认当前周期（结束日不超过锚定日）
  */
 const PERIOD_DEFAULTS: Record<Period, { start: string; end: string }> = {
   day: PRESET_RANGES.d7,
-  week: { start: '2026-11-09', end: '2026-11-09' }, // 本周（周一为锚定日）
-  month: { start: '2026-11-01', end: '2026-11-09' }, // 本月
-  quarter: { start: '2026-10-01', end: '2026-11-09' }, // 本季度（Q4）
-  year: { start: '2026-01-01', end: '2026-11-09' }, // 本年
+  week: { start: '2026-11-09', end: '2026-11-09' },
+  month: { start: '2026-11-01', end: '2026-11-09' },
+  quarter: { start: '2026-10-01', end: '2026-11-09' },
+  year: { start: '2026-01-01', end: '2026-11-09' },
 };
 
-/** 统计控件可选区间硬上限（按统计单位点数） */
+/** 可选区间硬上限（按统计单位点数） */
 const PERIOD_MAX_POINTS: Record<Period, number> = {
   day: 90,
   week: 52,
@@ -516,7 +516,6 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   const [draftStartDate, setDraftStartDate] = useState(toSlashDate(PRESET_RANGES.d7.start));
   const [draftEndDate, setDraftEndDate] = useState(toSlashDate(PRESET_RANGES.d7.end));
   const [rangePreset, setRangePreset] = useState<RangePreset>('d7');
-  /** 趋势/明细粒度：预设固定按日；自定义跟弹窗所选 按日/周/月/季/年 */
   const [period, setPeriod] = useState<Period>('day');
   const [startDate, setStartDate] = useState(toSlashDate(PRESET_RANGES.d7.start));
   const [endDate, setEndDate] = useState(toSlashDate(PRESET_RANGES.d7.end));
@@ -1005,7 +1004,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
           <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#E4EDF7] bg-[#F0F5FA] p-1 text-xs">
             <div className="flex items-center gap-1.5 pl-2.5 pr-1.5 text-slate-500">
               <Clock className="h-3.5 w-3.5 shrink-0 text-[#2F74FF]" />
-              <span className="font-normal text-slate-500">统计周期:</span>
+              <span className="font-normal text-slate-500">考核周期:</span>
             </div>
             {(
               [
@@ -1043,9 +1042,10 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
               onModeChange={handleCustomModeChange}
               modeDefaultRanges={customModeDefaultRanges}
               activeMode={draftPeriod === 'day' ? 'range' : draftPeriod}
-              rangeModeLabel="按日"
-              title="自定义统计周期"
-              className="min-w-[260px]"
+              rangeModeLabel="日"
+              unitLabelPrefix=""
+              title="自定义考核周期"
+              className="min-w-[320px]"
             />
           ) : (
             <span className="inline-flex min-h-8 items-center rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-600 tabular-nums">

@@ -51,6 +51,11 @@ export interface DateRangeFieldProps {
   /** 「range」模式在快捷栏的文案，默认「按日」 */
   rangeModeLabel?: string;
   /**
+   * 周/月/季/年快捷文案前缀，默认「按」（按周…）。
+   * 考核等场景可传空字符串，仅显示「周 / 月 / 季度 / 年」。
+   */
+  unitLabelPrefix?: string;
+  /**
    * 外部受控的当前面板模式：用于触发器回填「按日/按周…」，以及再次打开弹窗时恢复选中项。
    */
   activeMode?: 'range' | 'week' | 'month' | 'quarter' | 'year';
@@ -335,6 +340,7 @@ const PanelDateRangeField: React.FC<DateRangeFieldProps> = ({
   maxUnitSpan,
   onModeChange,
   rangeModeLabel = '按日',
+  unitLabelPrefix = '按',
   activeMode,
   modeDefaultRanges,
 }) => {
@@ -832,17 +838,30 @@ const PanelDateRangeField: React.FC<DateRangeFieldProps> = ({
     </div>
   );
 
+  const weekModeLabel = `${unitLabelPrefix}周`;
+  const monthModeLabel = `${unitLabelPrefix}月`;
+  const quarterModeLabel = `${unitLabelPrefix}季度`;
+  const yearModeLabel = `${unitLabelPrefix}年`;
+
   const modeButtons: { id: PanelMode; label: string }[] = [
     { id: 'range', label: rangeModeLabel },
-    { id: 'week', label: '按周' },
-    { id: 'month', label: '按月' },
-    { id: 'quarter', label: '按季度' },
-    { id: 'year', label: '按年' },
+    { id: 'week', label: weekModeLabel },
+    { id: 'month', label: monthModeLabel },
+    { id: 'quarter', label: quarterModeLabel },
+    { id: 'year', label: yearModeLabel },
   ];
 
   /** 右侧标题随左侧快捷切换；锁定模式用对应文案 */
   const panelTitle = lockedMode
-    ? ({ week: '按周', month: '按月', quarter: '按季度', year: '按年', range: rangeModeLabel } as const)[lockedMode]
+    ? (
+        {
+          week: weekModeLabel,
+          month: monthModeLabel,
+          quarter: quarterModeLabel,
+          year: yearModeLabel,
+          range: rangeModeLabel,
+        } as const
+      )[lockedMode]
     : modeButtons.find((item) => item.id === mode)?.label ?? rangeModeLabel;
 
   /** 触发器展示用的模式：锁定模式优先，否则用外部回填的 activeMode */
@@ -869,13 +888,13 @@ const PanelDateRangeField: React.FC<DateRangeFieldProps> = ({
 
   const triggerModeLabel =
     triggerMode === 'week'
-      ? '按周'
+      ? weekModeLabel
       : triggerMode === 'month'
-        ? '按月'
+        ? monthModeLabel
         : triggerMode === 'quarter'
-          ? '按季度'
+          ? quarterModeLabel
           : triggerMode === 'year'
-            ? '按年'
+            ? yearModeLabel
             : triggerMode === 'range'
               ? rangeModeLabel
               : null;
