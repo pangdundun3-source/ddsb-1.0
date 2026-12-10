@@ -96,7 +96,6 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 ];
 
 const ORG_OPTIONS = [
-  { name: '禁用-测试机构 (台湾省)', code: 'TEST-TW-01' },
   { name: '台中市网信办', code: 'TC-WXB-01' },
   { name: '西区网络网信局', code: 'TC-XQ-01' },
 ];

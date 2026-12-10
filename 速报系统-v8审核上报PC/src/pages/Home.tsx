@@ -243,7 +243,6 @@ export const Home: React.FC<HomeProps> = ({
   onRejectAudit,
   currentUser = '张三',
   currentRoleTitle = '超级管理员',
-  currentOrgName,
   userRole,
 }) => {
   const roleMode = userRole ?? resolveRoleMode(currentRoleTitle);
@@ -321,14 +320,22 @@ export const Home: React.FC<HomeProps> = ({
     <div className="space-y-5 pb-12">
       {/* 顶部状态条 */}
       <section className="bg-white rounded-xl border border-slate-200 px-5 py-4 flex flex-col md:flex-row md:items-center gap-4 md:gap-5">
-        <div className="min-w-0 md:max-w-[260px]">
-          <h2 className="text-lg font-bold text-slate-900 truncate">
-            {currentUser}，{getGreeting()}
-          </h2>
-          <p className="mt-1 text-xs text-slate-500 truncate" title={`${currentRoleTitle}${currentOrgName ? `，${currentOrgName}` : ''}`}>
-            {currentRoleTitle}
-            {currentOrgName ? `，${currentOrgName}` : ''}
-          </p>
+        <div className="flex min-w-0 items-center gap-3 md:max-w-[300px]">
+          <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full ring-1 ring-slate-200/80 shadow-2xs">
+            <img
+              src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=120&q=80"
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-slate-900 truncate">
+              {currentUser}，{getGreeting()}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 truncate" title={currentRoleTitle}>
+              {currentRoleTitle}
+            </p>
+          </div>
         </div>
 
         <div className="flex-1 min-w-0 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:border-l md:border-slate-100 md:pl-5">

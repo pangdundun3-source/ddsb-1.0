@@ -6,6 +6,7 @@ import { resolveIdentification } from '../services/identificationService';
 import { getAuditArrivedAt } from '../services/reportWorkflowService';
 import { AuditDetail } from './AuditDetail';
 import { ChevronDown, ChevronRight, RotateCcw, Inbox } from 'lucide-react';
+import sunsetBg from '../assets/images/sunset_grassland.jpg';
 
 interface HomeProps {
   reports: ReportItem[];
@@ -23,6 +24,8 @@ interface HomeProps {
   ) => void;
   onRejectAudit?: (id: number, reason: string, detail: string) => void;
   currentUser?: string;
+  /** 与审核上报 PC 首页一致：仅展示角色，不带机构名 */
+  currentRoleTitle?: string;
 }
 
 type MatrixLeaf = {
@@ -230,7 +233,8 @@ export const Home: React.FC<HomeProps> = ({
   onNavigate,
   onApproveAudit,
   onRejectAudit,
-  currentUser = '张三'
+  currentUser = '张三',
+  currentRoleTitle = '机构审核员',
 }) => {
   const [currentTime, setCurrentTime] = useState('2026-09-04 17:25');
   const [sortKey, setSortKey] = useState<SortKey>('submitted');
@@ -327,10 +331,18 @@ export const Home: React.FC<HomeProps> = ({
     <div className="space-y-5 animate-in fade-in duration-300 pb-12">
       <section className="bg-white rounded-xl border border-slate-200">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
-          <div>
-            <h1 className="text-base font-bold text-slate-900">
-              {getGreeting(hour)}，{displayName}
-            </h1>
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-amber-300/80 shadow-2xs">
+              <img src={sunsetBg} alt="" className="h-full w-full object-cover" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-base font-bold text-slate-900 truncate">
+                {displayName}，{getGreeting(hour)}
+              </h1>
+              <p className="mt-0.5 text-xs text-slate-500 truncate" title={currentRoleTitle}>
+                {currentRoleTitle}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-slate-400 tabular-nums">
             <span>统计更新 {currentTime}</span>

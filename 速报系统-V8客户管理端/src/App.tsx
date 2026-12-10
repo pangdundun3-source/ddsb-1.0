@@ -222,6 +222,7 @@ export default function App() {
             onApproveAudit={handleApproveAudit}
             onRejectAudit={handleRejectAudit}
             currentUser="张三"
+            currentRoleTitle="机构审核员"
           />
         )}
 

@@ -4,14 +4,6 @@ import type { OrgAccount } from '../types';
 
 export const AVAILABLE_ORGS: OrgAccount[] = [
   {
-    id: '0',
-    name: '禁用-测试机构 (台湾省)',
-    role: '网格员 · 审核员',
-    roles: ['网格员', '审核员'],
-    code: 'TEST-000',
-    type: '测试机构'
-  },
-  {
     id: '1',
     name: '台中市网信办',
     role: '网格员 · 审核员',
