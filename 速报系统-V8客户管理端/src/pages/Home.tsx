@@ -103,11 +103,11 @@ const parseActiveParts = (value: string) => {
   return { active: active || 0, total: total || 0 };
 };
 
-/** 近7日：上报员 + 审核员活跃合并为人员参与（参与/考核人数） */
+/** 近7日：上报员 + 审核员活跃合并为人员参与（只计参与总人数） */
 const mergeParticipation = (reporterActive: string, auditorActive: string) => {
   const reporter = parseActiveParts(reporterActive);
   const auditor = parseActiveParts(auditorActive);
-  return `${reporter.active + auditor.active}/${reporter.total + auditor.total}`;
+  return String(reporter.active + auditor.active);
 };
 
 const sumActiveRatio = (values: string[]) => {
@@ -197,11 +197,6 @@ type SortKey = keyof typeof SORT_OPTIONS;
 
 const TODO_LIMIT = 6;
 
-const parseActiveRatio = (value: string) => {
-  const { active, total } = parseActiveParts(value);
-  return total > 0 ? active / total : 0;
-};
-
 /** 平均审核耗时单位：分 / 时 / 天（与我的审核、审核统计一致） */
 const formatAvgAuditDuration = (minutes: number | null | undefined) => {
   if (minutes == null || Number.isNaN(minutes)) return '—';
@@ -261,7 +256,7 @@ export const Home: React.FC<HomeProps> = ({
       if (sortKey === 'auditing') return b.auditing - a.auditing;
       if (sortKey === 'rejected') return b.rejectedResend - a.rejectedResend;
       if (sortKey === 'participation') {
-        return parseActiveRatio(b.participation) - parseActiveRatio(a.participation);
+        return (Number(b.participation) || 0) - (Number(a.participation) || 0);
       }
       if (sortKey === 'avgTime') return b.avgMinutes - a.avgMinutes;
       return 0;
