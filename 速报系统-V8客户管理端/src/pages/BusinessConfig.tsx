@@ -682,7 +682,7 @@ const defaultEvaluationMetricLibrary: Array<{
   { metricId: '531', metricName: '采纳通过数', metricUnit: '件', metricFormula: '统计周期内审核通过且被采纳的报送记录数', scoreType: 'achievement' },
   { metricId: '505', metricName: '审核通过率', metricUnit: '%', metricFormula: '审核通过数 ÷ 审核总数 × 100%', scoreType: 'achievement' },
   { metricId: '510', metricName: '平均响应时效', metricUnit: '分钟', metricFormula: '审核总耗时 ÷ 审核件数', scoreType: 'lower_better' },
-  { metricId: '521', metricName: '全员参与率', metricUnit: '%', metricFormula: '活跃人员数 ÷ 在册人员总数 × 100%', scoreType: 'achievement' }
+  { metricId: '521', metricName: '全员参与率', metricUnit: '%', metricFormula: '活跃人员数 ÷ 考核人数 × 100%', scoreType: 'achievement' }
 ];
 
 const getDefaultEvaluationMetricRules = (target: EvaluationTarget): EvaluationMetricRule[] => {
@@ -1020,7 +1020,7 @@ export const BusinessConfig: React.FC<BusinessConfigProps> = ({
       { id: '518', name: '子机构总数', displayName: '子机构总数', metricCategory: 'coverage', calcType: 'count', unit: '个', formulaText: '统计当前机构树中的子机构节点总数', supportsDerived: true, period: 'custom', pages: [], isDefault: true, status: '启用', updateTime: '2023-10-01 00:00:00', description: '平台组织覆盖规模指标' },
       { id: '519', name: '平台人员总数', displayName: '平台人员总数', metricCategory: 'coverage', calcType: 'count', unit: '人', formulaText: '统计平台在册人员账号总数', supportsDerived: true, period: 'custom', pages: [], isDefault: true, status: '启用', updateTime: '2023-10-01 00:00:00', description: '平台人员覆盖规模指标' },
       { id: '520', name: '活跃机构数', displayName: '活跃机构数', metricCategory: 'coverage', calcType: 'count', unit: '个', formulaText: '统计周期内存在上报或审核行为的机构数量', supportsDerived: true, period: 'custom', pages: [], isDefault: true, status: '启用', updateTime: '2023-10-01 00:00:00', description: '衡量机构参与活跃度' },
-      { id: '521', name: '人员参与率', displayName: '人员参与率', metricCategory: 'coverage', calcType: 'rate', unit: '%', formulaText: '活跃人员数 ÷ 在册人员总数 × 100%', supportsDerived: true, period: 'custom', pages: [], isDefault: true, status: '启用', updateTime: '2023-10-01 00:00:00', description: '衡量人员参与覆盖程度' },
+      { id: '521', name: '人员参与率', displayName: '人员参与率', metricCategory: 'coverage', calcType: 'rate', unit: '%', formulaText: '活跃人员数 ÷ 考核人数 × 100%', supportsDerived: true, period: 'custom', pages: [], isDefault: true, status: '启用', updateTime: '2023-10-01 00:00:00', description: '衡量人员参与覆盖程度' },
       { id: '522', name: '上报趋势', displayName: '上报趋势', metricCategory: 'trend', calcType: 'trend', unit: '件', formulaText: '按时间序列聚合上报数量形成趋势', supportsDerived: false, period: 'custom', pages: [], isDefault: true, status: '启用', updateTime: '2023-10-01 00:00:00', description: '用于趋势图展示上报变化' },
       { id: '523', name: '审核通过趋势', displayName: '审核通过趋势', metricCategory: 'trend', calcType: 'trend', unit: '件', formulaText: '按时间序列聚合审核通过数量形成趋势', supportsDerived: false, period: 'custom', pages: [], isDefault: true, status: '启用', updateTime: '2023-10-01 00:00:00', description: '用于观察审核通过变化趋势' },
       { id: '524', name: '负面舆情趋势', displayName: '负面舆情趋势', metricCategory: 'trend', calcType: 'trend', unit: '件', formulaText: '按时间序列聚合负面舆情转办数量形成趋势', supportsDerived: false, period: 'custom', pages: [], isDefault: true, status: '启用', updateTime: '2023-10-01 00:00:00', description: '用于观察负面事件发展变化' },

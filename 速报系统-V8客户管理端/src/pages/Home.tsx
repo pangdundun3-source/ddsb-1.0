@@ -103,7 +103,7 @@ const parseActiveParts = (value: string) => {
   return { active: active || 0, total: total || 0 };
 };
 
-/** 近7日：上报员 + 审核员活跃合并为人员参与（参与/在册） */
+/** 近7日：上报员 + 审核员活跃合并为人员参与（参与/考核人数） */
 const mergeParticipation = (reporterActive: string, auditorActive: string) => {
   const reporter = parseActiveParts(reporterActive);
   const auditor = parseActiveParts(auditorActive);

@@ -912,7 +912,7 @@ export const STAT_METRICS_LIST: StatMetricItem[] = [
     name: '人员参与率',
     unit: '%',
     category: '机构与人员',
-    description: '在册人员在统计周期内实际参与速报报送与审核的比例',
+    description: '考核人数在统计周期内实际参与速报报送与审核的比例',
     calculation: '(周期内产生操作的人员数 / 平台人员总数) × 100%',
   },
   {

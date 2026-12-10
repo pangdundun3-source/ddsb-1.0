@@ -85,6 +85,14 @@ const panelModeToPeriod = (mode: 'range' | 'week' | 'month' | 'quarter' | 'year'
 const toSlashDate = (value: string) => value.replaceAll('-', '/');
 const toDashDate = (value: string) => value.replaceAll('/', '-');
 
+/** 含起止日的自然日天数 */
+const inclusiveDayCount = (startSlash: string, endSlash: string) => {
+  const start = new Date(`${toDashDate(startSlash)}T00:00:00`);
+  const end = new Date(`${toDashDate(endSlash)}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 1;
+  return Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+};
+
 const formatStatsClock = (date = new Date()) => {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -150,8 +158,6 @@ interface AuditorRow {
   passedCount: number;
   rejectedCount: number;
   auditProcessRate: number;
-  /** 人均负荷：累计处理 / 人数（人员维度分母为 1） */
-  perCapitaLoad: number;
   avgResponseMin: number;
   avgScore: number;
   grade: Grade;
@@ -233,11 +239,13 @@ const groupParticipationCounts: Record<string, number> = {
 };
 
 const EVAL_PERIOD_DAYS = 30;
+/** 期内有报送/审核动作的人数（人员参与） */
 const getParticipationCount = (record: OrgRecord) =>
   orgParticipationCounts[record.name] ??
   groupParticipationCounts[record.name] ??
   Math.max(record.reporters, record.auditors);
-const getParticipationRate = (record: OrgRecord) => ((getParticipationCount(record) / record.staff) * 100).toFixed(1);
+/** 实时在册人数 */
+const getRegisteredCount = (record: OrgRecord) => record.staff;
 
 const REPORTER_NAMES = [
   '张三', '李晓峰', '陈思远', '王五', '刘雨桐', '黄志强', '赵六', '周婷', '吴浩然', '孙七', '徐静怡', '马俊杰',
@@ -352,7 +360,6 @@ const auditorRecords: AuditorRow[] = orgRecords.flatMap((org, i) =>
       passedCount: totalAudited - rejectedCount,
       rejectedCount,
       auditProcessRate: round1((totalAudited / reportedCount) * 100),
-      perCapitaLoad: totalAudited,
       avgResponseMin: round1(6.5 + i * 0.7 + j * 1.8 + r * 2),
       avgScore,
       grade: gradeForScore(avgScore),
@@ -650,7 +657,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
     else if (sortKey === 'avgTime') next.sort((a, b) => a.avgTime - b.avgTime);
     else if (sortKey === 'perCapita') byDesc((r) => r.perCapita);
     else if (sortKey === 'closedRate') byDesc((r) => r.closedRate);
-    else if (sortKey === 'participation') byDesc((r) => Number(getParticipationRate(r)));
+    else if (sortKey === 'participation') byDesc((r) => getParticipationCount(r));
     else next.sort((a, b) => a.rank - b.rank);
     return next;
   };
@@ -703,14 +710,25 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
     return list.map((row, index) => ({ ...row, rank: index + 1 }));
   }, [reporterSort]);
 
-  const rankedAuditors = useMemo<Ranked<AuditorRow>[]>(() => {
+  const periodDays = useMemo(
+    () => inclusiveDayCount(startDate, endDate),
+    [startDate, endDate],
+  );
+
+  const rankedAuditors = useMemo<Ranked<(AuditorRow & { dailyLoad: number })>[]>(() => {
     const list = [...auditorRecords];
     const byDesc = (get: (row: AuditorRow) => number) => list.sort((a, b) => get(b) - get(a));
     if (auditorSort === 'rate') byDesc((r) => r.auditProcessRate);
     else if (auditorSort === 'time') list.sort((a, b) => a.avgResponseMin - b.avgResponseMin);
-    else byDesc((r) => r.totalAudited);
-    return list.map((row, index) => ({ ...row, rank: index + 1 }));
-  }, [auditorSort]);
+    else if (auditorSort === 'dailyLoad') {
+      byDesc((r) => r.totalAudited / Math.max(periodDays, 1));
+    } else byDesc((r) => r.totalAudited);
+    return list.map((row, index) => ({
+      ...row,
+      dailyLoad: round1(row.totalAudited / Math.max(periodDays, 1)),
+      rank: index + 1,
+    }));
+  }, [auditorSort, periodDays]);
 
   const visibleReporters = rankedReporters.filter(matchesPerson);
   const visibleAuditors = rankedAuditors.filter(matchesPerson);
@@ -746,9 +764,9 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       const headers = [
         '排名',
         '组织节点名称',
-        '参与人数',
-        '在册人数',
-        '参与率(%)',
+        '人员参与',
+        '报送人数',
+        '审核人数',
         '累计报送量',
         '日均报送量',
         '人均报送量',
@@ -769,8 +787,8 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
           index + 1,
           row.name,
           getParticipationCount(row),
-          row.staff,
-          getParticipationRate(row),
+          row.reporters,
+          row.auditors,
           row.total,
           getDailyAvg(row),
           row.perCapita,
@@ -799,9 +817,9 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       const headers = [
         '排名',
         '群组名称',
-        '参与人数',
-        '在册人数',
-        '参与率(%)',
+        '人员参与',
+        '报送人数',
+        '审核人数',
         '累计报送量',
         '日均报送量',
         '人均报送量',
@@ -826,8 +844,8 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
           index + 1,
           row.name,
           getParticipationCount(row),
-          row.staff,
-          getParticipationRate(row),
+          row.reporters,
+          row.auditors,
           row.total,
           getDailyAvg(row),
           row.perCapita,
@@ -912,7 +930,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       '审核处理率(%)',
       '已办(件)',
       '送达(件)',
-      '人均负荷',
+      '日均负荷',
       '平均审核耗时',
     ];
     const rows = visibleAuditors.map((row) => [
@@ -926,7 +944,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       `${row.auditProcessRate}%`,
       `${row.totalAudited} 件`,
       `${row.reportedCount} 件`,
-      `${row.perCapitaLoad} 次`,
+      `${row.dailyLoad} 次/日`,
       `${row.avgResponseMin} 分钟`,
     ]);
     downloadCsv(`审核考核_${stamp}.csv`, headers, rows);
@@ -1114,7 +1132,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                 <h2 className="text-sm font-bold text-slate-800">考核指标</h2>
                 {orgScopeMeta}
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-500">
-                  在册 654 · 参与 569 · 参与率 87.0%
+                  在册人数 {sortedOrgs.reduce((s, r) => s + getRegisteredCount(r), 0)}
                 </span>
               </div>
             </div>
@@ -1182,7 +1200,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                   <option value="passRate">按整体采纳率排名</option>
                   <option value="directRate">按首审直通率排名</option>
                   <option value="avgTime">按平均审核耗时 (最快)</option>
-                  <option value="participation">按参与率排名</option>
+                  <option value="participation">按人员参与排名</option>
                 </select>
                 {renderExportButton()}
               </div>
@@ -1194,7 +1212,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                   <tr>
                     <th className="px-3 py-3.5 text-center font-semibold text-slate-700">排名</th>
                     <th className="px-3 py-3.5 font-semibold text-slate-700">组织节点名称</th>
-                    <th className="px-3 py-3.5 text-center font-semibold text-slate-700">人员参与 (参与/在册)</th>
+                    <th className="px-3 py-3.5 text-center font-semibold text-slate-700">人员参与 (报送/审核)</th>
                     <th className="px-3 py-3.5 text-center font-semibold text-slate-700">累计报送量 (日均/人均)</th>
                     <th className="px-3 py-3.5 text-center font-semibold text-slate-700">累计采纳量 (重复/首发/其他)</th>
                     <th className="px-3 py-3.5 text-center font-semibold text-slate-700">首审直通率 (通过/总件数)</th>
@@ -1216,14 +1234,12 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                         <div className="font-bold text-slate-900">{row.name}</div>
                       </td>
                       <td className={`px-3 py-3.5 text-center font-mono ${orgSort === 'participation' ? 'bg-blue-50/40' : ''}`}>
-                        <div className="flex flex-col items-center gap-1 whitespace-nowrap">
-                          <span className="text-xs">
-                            <strong className="text-slate-900">{getParticipationCount(row)}</strong>
-                            <span className="text-slate-400"> / {row.staff}</span>
-                          </span>
-                          <span className="inline-flex items-center rounded-md border border-blue-100/60 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1D58C9]">
-                            {getParticipationRate(row)}%
-                          </span>
+                        <strong className="text-slate-900 text-xs">{getParticipationCount(row)}</strong>
+                        <span className="text-[10px] text-slate-400 ml-0.5">人</span>
+                        <div className="mt-1 text-[10px] text-slate-500">
+                          报送 {row.reporters}
+                          <span className="mx-1 text-slate-300">·</span>
+                          审核 {row.auditors}
                         </div>
                       </td>
                       <td className={`px-3 py-3.5 text-center font-mono ${orgSort === 'total' ? 'bg-blue-50/40' : ''}`}>
@@ -1294,14 +1310,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                   <span className="text-slate-400">个</span>
                   <span className="mx-0.5 text-slate-300">·</span>
                   <span className="text-slate-500">
-                    在册 {groupRecords.reduce((s, g) => s + g.staff, 0)} · 参与{' '}
-                    {groupRecords.reduce((s, g) => s + getParticipationCount(g), 0)} · 参与率{' '}
-                    {round1(
-                      (groupRecords.reduce((s, g) => s + getParticipationCount(g), 0) /
-                        Math.max(groupRecords.reduce((s, g) => s + g.staff, 0), 1)) *
-                        100,
-                    )}
-                    %
+                    在册人数 {groupRecords.reduce((s, g) => s + getRegisteredCount(g), 0)}
                   </span>
                 </span>
               </div>
@@ -1378,7 +1387,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                   <option value="directRate">按首审直通率排名</option>
                   <option value="avgTime">按平均审核耗时 (最快)</option>
                   <option value="closedRate">按转办闭环率排名</option>
-                  <option value="participation">按参与率排名</option>
+                  <option value="participation">按人员参与排名</option>
                 </select>
                 {renderExportButton()}
               </div>
@@ -1390,7 +1399,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                   <tr>
                     <th className="px-3 py-3.5 text-center font-semibold text-slate-700">排名</th>
                     <th className="px-3 py-3.5 font-semibold text-slate-700">群组名称</th>
-                    <th className="px-3 py-3.5 text-center font-semibold text-slate-700">成员参与 (参与/在册)</th>
+                    <th className="px-3 py-3.5 text-center font-semibold text-slate-700">人员参与 (报送/审核)</th>
                     <th className="px-3 py-3.5 text-center font-semibold text-slate-700">累计报送量 (日均/人均)</th>
                     <th className="px-3 py-3.5 text-center font-semibold text-slate-700">累计采纳量 (重复/首发/其他)</th>
                     <th className="px-3 py-3.5 text-center font-semibold text-slate-700">首审直通率 (通过/总件数)</th>
@@ -1414,14 +1423,12 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                         <div className="font-bold text-slate-900">{row.name}</div>
                       </td>
                       <td className={`px-3 py-3.5 text-center font-mono ${groupSort === 'participation' ? 'bg-blue-50/40' : ''}`}>
-                        <div className="flex flex-col items-center gap-1 whitespace-nowrap">
-                          <span className="text-xs">
-                            <strong className="text-slate-900">{getParticipationCount(row)}</strong>
-                            <span className="text-slate-400"> / {row.staff}</span>
-                          </span>
-                          <span className="inline-flex items-center rounded-md border border-blue-100/60 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1D58C9]">
-                            {getParticipationRate(row)}%
-                          </span>
+                        <strong className="text-slate-900 text-xs">{getParticipationCount(row)}</strong>
+                        <span className="text-[10px] text-slate-400 ml-0.5">人</span>
+                        <div className="mt-1 text-[10px] text-slate-500">
+                          报送 {row.reporters}
+                          <span className="mx-1 text-slate-300">·</span>
+                          审核 {row.auditors}
                         </div>
                       </td>
                       <td className={`px-3 py-3.5 text-center font-mono ${groupSort === 'total' ? 'bg-blue-50/40' : ''}`}>
@@ -1555,6 +1562,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                     className="min-h-8 cursor-pointer rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none shadow-xs transition hover:border-slate-300 focus:border-[#1D58C9]"
                   >
                     <option value="audited">按累计处理次数排名</option>
+                    <option value="dailyLoad">按日均负荷排名</option>
                     <option value="rate">按审核处理率排名</option>
                     <option value="time">按平均审核耗时 (最快)</option>
                   </select>
@@ -1641,7 +1649,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                       <th className="px-3 py-3.5 font-semibold">人员 / 组织节点 / 群组</th>
                       <th className="px-3 py-3.5 text-center font-semibold">累计处理 (通过处理/驳回处理)</th>
                       <th className="px-3 py-3.5 text-center font-semibold">审核处理率 (已办/送达)</th>
-                      <th className="px-3 py-3.5 text-center font-semibold">人均负荷</th>
+                      <th className="px-3 py-3.5 text-center font-semibold">日均负荷</th>
                       <th className="px-3 py-3.5 text-center font-semibold">平均审核耗时</th>
                     </tr>
                   </thead>
@@ -1674,14 +1682,13 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                               {row.auditProcessRate}%
                             </div>
                             <div className="mt-0.5 font-mono text-[11px] text-slate-400">
-                              已办 {row.totalAudited} 件
+                              已办 {row.totalAudited}
                               <span className="mx-1 text-slate-300">/</span>
-                              送达 {row.reportedCount} 件
+                              送达 {row.reportedCount}
                             </div>
                           </td>
                           <td className="px-3 py-3.5 text-center">
-                            <div className="font-mono text-xs font-bold text-[#F5A400]">{row.perCapitaLoad} 次</div>
-                            <div className="mt-0.5 text-[11px] text-slate-400">累计处理 / 1 人</div>
+                            <div className="font-mono text-xs font-bold text-[#F5A400]">{row.dailyLoad} 次/日</div>
                           </td>
                           <td className="px-3 py-3.5 text-center">
                             <div className="font-mono text-xs font-bold text-[#8C3BE0]">{row.avgResponseMin} 分钟</div>
