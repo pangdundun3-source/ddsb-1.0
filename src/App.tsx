@@ -833,7 +833,7 @@ export default function App() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <span className="text-sm font-bold text-slate-900">系统就绪公告</span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                    <span className="text-[10px] font-semibold text-blue-700 whitespace-nowrap">
                       全端在线
                     </span>
                   </div>

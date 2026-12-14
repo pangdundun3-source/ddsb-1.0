@@ -127,6 +127,21 @@ export interface AuditNode {
   timeoutReminderEnabled?: boolean;
 }
 
+const TIMEOUT_PRESETS = [
+  { label: '15分', val: 15 },
+  { label: '30分', val: 30 },
+  { label: '1小时', val: 60 },
+  { label: '2小时', val: 120 },
+];
+
+/** 左侧节点卡片：满整小时显示小时，否则小时+分 / 分 */
+const formatTimeoutLimit = (minutes?: number) => {
+  const m = minutes && minutes > 0 ? minutes : 15;
+  if (m < 60) return `${m}分`;
+  if (m % 60 === 0) return `${m / 60}小时`;
+  return `${Math.floor(m / 60)}小时${m % 60}分`;
+};
+
 export interface OrgScopeSetting {
   orgId: string;
   orgName: string;
@@ -1726,7 +1741,7 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
           : node.assigneeSource === 'org_owner' && (item.flowMode === 'adaptive' || item.flowMode === 'max_n')
             ? '外部组织联系人'
             : node.approverRole || (node.assigneeSource === 'org_owner' ? '归属机构负责人' : '指定角色');
-        const timeText = node.timeLimitMinutes ? (node.timeLimitMinutes >= 60 ? `${node.timeLimitMinutes / 60}小时` : `${node.timeLimitMinutes}分`) : '15分';
+        const timeText = formatTimeoutLimit(node.timeLimitMinutes);
         return {
           id: node.id || `node-${index}`,
           type: 'node' as const,
@@ -6473,7 +6488,7 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
                             </div>
                             <div className="flex items-center space-x-1 px-2 py-0.5 bg-indigo-50 text-indigo-700 text-[10px] font-mono rounded border border-indigo-200">
                               <Clock className="w-3 h-3 text-indigo-500" />
-                              <span>限时 {node.timeLimitMinutes || 15} 分钟</span>
+                              <span>限时{formatTimeoutLimit(node.timeLimitMinutes)}</span>
                             </div>
                           </div>
                         ))}
@@ -7405,7 +7420,7 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
                                   ) : (
                                     <div className="text-xs text-[#1677ff] font-medium flex items-center gap-1 mt-3">
                                       <Clock className="w-3.5 h-3.5 text-[#1677ff]" />
-                                      <span>{node.timeLimitMinutes >= 60 ? `${node.timeLimitMinutes / 60}小时` : `${node.timeLimitMinutes || 15}分`}</span>
+                                      <span>限时{formatTimeoutLimit(node.timeLimitMinutes)}</span>
                                     </div>
                                   ))}
                                 </div>
@@ -7856,12 +7871,7 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
                                   <>
                                     <div className="flex items-center justify-between gap-2 pt-1">
                                       <div className="flex items-center space-x-2">
-                                        {[
-                                          { label: '15分', val: 15 },
-                                          { label: '30分', val: 30 },
-                                          { label: '1小时', val: 60 },
-                                          { label: '2小时', val: 120 }
-                                        ].map(preset => (
+                                        {TIMEOUT_PRESETS.map(preset => (
                                           <button
                                             key={preset.val}
                                             type="button"
@@ -7884,7 +7894,7 @@ export const V8BusinessConfigBoard: React.FC<BusinessConfigProps> = ({
                                           onChange={e => handleUpdateAuditNode(selectedIndex, { timeLimitMinutes: Number(e.target.value) || 15 })}
                                           className="w-16 px-2 py-1 text-xs border border-gray-300 rounded-lg text-center font-bold focus:outline-none focus:ring-1 focus:ring-blue-500"
                                         />
-                                        <span className="text-xs text-gray-500">分钟</span>
+                                        <span className="text-xs text-gray-500">分</span>
                                       </div>
                                     </div>
                                     <p className="text-xs text-gray-400 mt-1">
