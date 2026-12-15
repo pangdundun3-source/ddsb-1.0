@@ -138,24 +138,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     onToast(`已切换至「${draftOrg}」`);
   };
 
-  /** 履职身份：角色名 + 内外类型 + 能力说明 */
+  /** 履职身份：角色名 + 内外类型 */
   const identityOptions: {
     kind: PortalUserKind;
     title: string;
     scopeTag: '外部' | '内部';
-    summary: string;
   }[] = [
     {
       kind: 'external',
       title: '网格员',
       scopeTag: '外部',
-      summary: '可报送、审核，并查看「我的」',
     },
     {
       kind: 'v8_org',
       title: '机构审核员',
       scopeTag: '内部',
-      summary: '仅可审核，并查看「我的」',
     },
   ];
   const currentPortalKind: PortalUserKind = isV8OrgUser ? 'v8_org' : 'external';
@@ -692,14 +689,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
               <div className="p-3 space-y-2">
                 {identityOptions.map((item) => {
-                  const active = item.kind === draftPortalKind;
+                  const selected = item.kind === draftPortalKind;
+                  const isCurrent = item.kind === currentPortalKind;
                   return (
                     <button
                       key={item.kind}
                       type="button"
                       onClick={() => setDraftPortalKind(item.kind)}
                       className={`w-full text-left rounded-2xl border px-3.5 py-3.5 transition-colors active:scale-[0.99] ${
-                        active
+                        selected
                           ? 'border-blue-400 bg-blue-50 shadow-sm ring-1 ring-blue-200'
                           : 'border-slate-200 bg-white active:bg-slate-50'
                       }`}
@@ -707,31 +705,39 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       <div className="flex items-center gap-3">
                         <div
                           className={`w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0 border ${
-                            active
-                              ? 'border-blue-500 bg-blue-100 text-blue-700'
-                              : 'border-slate-200 bg-slate-50 text-slate-500'
+                            isCurrent
+                              ? selected
+                                ? 'border-blue-500 bg-blue-100 text-blue-700'
+                                : 'border-slate-200 bg-slate-50 text-slate-500'
+                              : item.kind === 'v8_org'
+                                ? 'border-indigo-200 bg-indigo-50 text-indigo-600'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-600'
                           }`}
                         >
-                          {user.avatarUrl ? (
+                          {isCurrent && user.avatarUrl ? (
                             <img
                               src={user.avatarUrl}
                               alt=""
                               className="w-full h-full object-cover"
                             />
-                          ) : (
+                          ) : isCurrent ? (
                             <span className="text-[15px] font-extrabold leading-none">
                               {user.name?.[0] || '用'}
                             </span>
+                          ) : item.kind === 'v8_org' ? (
+                            <Building2 className="w-5 h-5" />
+                          ) : (
+                            <User className="w-5 h-5" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span
                               className={`text-[15px] font-extrabold truncate ${
-                                active ? 'text-blue-700' : 'text-slate-800'
+                                selected ? 'text-blue-700' : 'text-slate-800'
                               }`}
                             >
-                              {user.name}
+                              {isCurrent ? user.name : item.title}
                             </span>
                             <span
                               className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -743,20 +749,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                               {item.scopeTag}
                             </span>
                           </div>
-                          <div
-                            className={`mt-0.5 text-[12px] font-semibold truncate ${
-                              active ? 'text-blue-600/80' : 'text-slate-500'
-                            }`}
-                          >
-                            {item.title}
-                          </div>
+                          {isCurrent && (
+                            <div
+                              className={`mt-0.5 text-[12px] font-semibold truncate ${
+                                selected ? 'text-blue-600/80' : 'text-slate-500'
+                              }`}
+                            >
+                              {item.title}
+                            </div>
+                          )}
                         </div>
                         <span
                           className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            active ? 'border-blue-600 bg-blue-600' : 'border-slate-300 bg-white'
+                            selected ? 'border-blue-600 bg-blue-600' : 'border-slate-300 bg-white'
                           }`}
                         >
-                          {active && <Check className="w-3 h-3 text-white" />}
+                          {selected && <Check className="w-3 h-3 text-white" />}
                         </span>
                       </div>
                     </button>
