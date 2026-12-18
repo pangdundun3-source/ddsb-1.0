@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
   Clock,
   Download,
   FileText,
-  Globe2,
+  Layers,
   RefreshCcw,
   RefreshCw,
   RotateCcw,
@@ -24,8 +25,10 @@ import { PaginationBar } from '../components/PaginationBar';
 import { DateRangeField } from '../components/DateRangeField';
 import { OrgTreeFilterPanel } from '../components/OrgTreeFilterPanel';
 import {
+  buildOrgIdPath,
   getOrgById,
   getOrgChildrenOf,
+  getOrgSubtreeIds,
   INITIAL_ORG_NODES,
   matchOrganizationByFilter,
 } from '../data/userOrgShared';
@@ -108,6 +111,11 @@ type Grade = '卓越' | '优秀' | '良好' | '合格';
 interface OrgRecord {
   rank: number;
   name: string;
+  orgId?: string;
+  parentId?: string;
+  parentName?: string;
+  depth?: number;
+  participation?: number;
   type: string;
   staff: number;
   reporters: number;
@@ -213,6 +221,204 @@ const orgParticipationCounts: Record<string, number> = {
   '新城区委网信办': 18,
 };
 
+const seeded = (n: number) => {
+  const x = Math.sin(n * 9301 + 49297) * 233280;
+  return x - Math.floor(x);
+};
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const gradeForScore = (score: number): Grade =>
+  score >= 95 ? '卓越' : score >= 92 ? '优秀' : score >= 88 ? '良好' : '合格';
+
+const makeFallbackOrgRecord = (name: string, seed: number, extras: Partial<OrgRecord> = {}): OrgRecord => {
+  const r = seeded(seed);
+  const total = Math.max(120, Math.round(520 - seed * 40 + r * 90));
+  const adopted = Math.round(total * (0.82 + r * 0.08));
+  const firstCount = Math.round(adopted * 0.72);
+  const repeatCount = Math.round(adopted * 0.2);
+  const reporters = Math.max(8, Math.round(18 - seed + r * 6));
+  const auditors = Math.max(3, Math.round(6 - seed * 0.4 + r * 3));
+  const staff = reporters + auditors + Math.round(4 + r * 6);
+  const directRate = round1(70 + r * 12);
+  const passRate = round1(Math.min(98, directRate + 8 + r * 4));
+  const score = round1(82 + r * 10);
+  return {
+    rank: 0,
+    name,
+    type: '组织节点',
+    staff,
+    reporters,
+    auditors,
+    total,
+    adopted,
+    firstCount,
+    repeatCount,
+    otherCount: 0,
+    rejected: Math.max(4, total - adopted - 8),
+    auditing: 6,
+    pending: 8,
+    directRate,
+    passRate,
+    avgTime: round1(12 + r * 6),
+    perCapita: round1(total / Math.max(reporters, 1)),
+    closedRate: round1(92 + r * 6),
+    grade: gradeForScore(score),
+    score,
+    participation: reporters + Math.round(auditors * 0.5),
+    ...extras,
+  };
+};
+
+/** 左侧树一级节点：默认对比集合 */
+const orgLevel1Records: OrgRecord[] = withAdoptBreakdown(
+  getOrgChildrenOf(INITIAL_ORG_NODES, null).map((node, index) => {
+    const existing = orgRecords.find((row) => row.name === node.name);
+    if (existing) return { ...existing, orgId: node.id };
+    return makeFallbackOrgRecord(node.name, index + 21, { orgId: node.id });
+  }),
+);
+
+/** 全部一级下的二级节点：拉通对比 / 选中一级后的对比集合 */
+const orgLevel2Records: OrgRecord[] = withAdoptBreakdown([
+  {
+    rank: 0,
+    name: '办公室',
+    orgId: 'org-1-1',
+    parentId: 'org-1',
+    parentName: '中共台中市委宣传部',
+    type: '处室',
+    staff: 22,
+    reporters: 16,
+    auditors: 6,
+    total: 720,
+    adopted: 680,
+    firstCount: 520,
+    repeatCount: 130,
+    rejected: 18,
+    auditing: 6,
+    pending: 8,
+    directRate: 86.2,
+    passRate: 94.4,
+    avgTime: 7.4,
+    perCapita: 32.7,
+    closedRate: 99,
+    score: 96.2,
+    grade: '卓越' as Grade,
+    participation: 20,
+  },
+  {
+    rank: 0,
+    name: '网信指导处',
+    orgId: 'org-1-2',
+    parentId: 'org-1',
+    parentName: '中共台中市委宣传部',
+    type: '处室',
+    staff: 23,
+    reporters: 16,
+    auditors: 7,
+    total: 860,
+    adopted: 840,
+    firstCount: 660,
+    repeatCount: 150,
+    rejected: 12,
+    auditing: 4,
+    pending: 4,
+    directRate: 90.1,
+    passRate: 97.7,
+    avgTime: 6.2,
+    perCapita: 37.4,
+    closedRate: 100,
+    score: 97.8,
+    grade: '卓越' as Grade,
+    participation: 22,
+  },
+  {
+    rank: 0,
+    name: '舆情监测科',
+    orgId: 'org-2-1',
+    parentId: 'org-2',
+    parentName: '台中市网信办',
+    type: '科室',
+    staff: 18,
+    reporters: 13,
+    auditors: 5,
+    total: 610,
+    adopted: 570,
+    firstCount: 430,
+    repeatCount: 110,
+    rejected: 22,
+    auditing: 8,
+    pending: 10,
+    directRate: 84.6,
+    passRate: 93.4,
+    avgTime: 9.1,
+    perCapita: 33.9,
+    closedRate: 97.6,
+    score: 93.5,
+    grade: '优秀' as Grade,
+    participation: 16,
+  },
+  {
+    rank: 0,
+    name: '西坝区环保局',
+    orgId: 'org-2-2',
+    parentId: 'org-2',
+    parentName: '台中市网信办',
+    type: '派出机构',
+    staff: 20,
+    reporters: 13,
+    auditors: 7,
+    total: 740,
+    adopted: 710,
+    firstCount: 560,
+    repeatCount: 120,
+    rejected: 16,
+    auditing: 6,
+    pending: 8,
+    directRate: 88.0,
+    passRate: 95.9,
+    avgTime: 8.0,
+    perCapita: 37.0,
+    closedRate: 98.8,
+    score: 95.1,
+    grade: '卓越' as Grade,
+    participation: 19,
+  },
+]);
+
+const LEVEL_CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+const formatEvalLevel = (level: number) => LEVEL_CN[level - 1] || String(level);
+
+const orgEvalRecordById = new Map<string, OrgRecord>();
+[...orgLevel1Records, ...orgLevel2Records].forEach((row) => {
+  if (row.orgId) orgEvalRecordById.set(row.orgId, row);
+});
+
+const allOrgEvalRecords: OrgRecord[] = withAdoptBreakdown(
+  INITIAL_ORG_NODES.map((node, index) => {
+    const path = buildOrgIdPath(INITIAL_ORG_NODES, node.id);
+    const depth = path.length;
+    const parent = node.parentId ? getOrgById(INITIAL_ORG_NODES, node.parentId) : undefined;
+    const existing = orgEvalRecordById.get(node.id);
+    if (existing) {
+      return {
+        ...existing,
+        orgId: node.id,
+        parentId: node.parentId ?? undefined,
+        parentName: parent?.name,
+        depth,
+      };
+    }
+    return makeFallbackOrgRecord(node.name, 40 + index, {
+      orgId: node.id,
+      parentId: node.parentId ?? undefined,
+      parentName: parent?.name,
+      depth,
+    });
+  }),
+);
+
+const ORG_EVAL_MAX_LEVEL = Math.max(1, ...allOrgEvalRecords.map((row) => row.depth || 1));
+
 /** 群组考核榜：结构与组织节点考核对齐，便于复用指标与排行展示 */
 const groupRecords: OrgRecord[] = withAdoptBreakdown([
   { rank: 1, name: '突发舆情应急响应专班', type: '应急专班', staff: 42, reporters: 30, auditors: 12, total: 1860, adopted: 1688, firstCount: 1280, repeatCount: 408, rejected: 98, auditing: 30, pending: 44, directRate: 82.6, passRate: 90.8, avgTime: 11.4, perCapita: 44.3, closedRate: 98.6, score: 91.2, grade: '卓越' },
@@ -241,6 +447,7 @@ const groupParticipationCounts: Record<string, number> = {
 const EVAL_PERIOD_DAYS = 30;
 /** 期内有报送/审核动作的人数（人员参与） */
 const getParticipationCount = (record: OrgRecord) =>
+  record.participation ??
   orgParticipationCounts[record.name] ??
   groupParticipationCounts[record.name] ??
   Math.max(record.reporters, record.auditors);
@@ -261,11 +468,6 @@ const AUDITOR_NAMES = [
 const REPORTERS_PER_ORG = 3;
 const AUDITORS_PER_ORG = 2;
 
-const seeded = (n: number) => {
-  const x = Math.sin(n * 9301 + 49297) * 233280;
-  return x - Math.floor(x);
-};
-const round1 = (n: number) => Math.round(n * 10) / 10;
 const getDailyAvg = (record: OrgRecord) => round1(record.total / EVAL_PERIOD_DAYS);
 const getProcessRate = (record: OrgRecord) =>
   round1(((record.adopted + record.rejected) / Math.max(record.total, 1)) * 100);
@@ -275,9 +477,6 @@ const getTransferCounts = (record: OrgRecord) => {
   const closedCount = Math.round((transferTotal * record.closedRate) / 100);
   return { transferTotal, closedCount };
 };
-
-const gradeForScore = (score: number): Grade =>
-  score >= 95 ? '卓越' : score >= 92 ? '优秀' : score >= 88 ? '良好' : '合格';
 
 const escapeCsvCell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
 
@@ -527,9 +726,13 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   const [startDate, setStartDate] = useState(toSlashDate(PRESET_RANGES.d7.start));
   const [endDate, setEndDate] = useState(toSlashDate(PRESET_RANGES.d7.end));
   const [customFieldKey, setCustomFieldKey] = useState(0);
-  /** 左侧组织树；点选即时生效（null = 未选中，全域总数据） */
+  /** 左侧组织树单选；null = 未选中，按所选层级对比全域 */
   const [draftOrgFilter, setDraftOrgFilter] = useState<string | null>(null);
   const [appliedOrgFilter, setAppliedOrgFilter] = useState<string | null>(null);
+  /** 按组织树实际层级考核：1=一级 … */
+  const [compareLevel, setCompareLevel] = useState(1);
+  const [levelMenuOpen, setLevelMenuOpen] = useState(false);
+  const levelMenuRef = useRef<HTMLDivElement>(null);
   const [personGroupFilter, setPersonGroupFilter] = useState<string[]>([]);
   const [personPage, setPersonPage] = useState(1);
   const [personPageSize, setPersonPageSize] = useState(10);
@@ -564,6 +767,15 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   useEffect(() => {
     if (tab === 'group') setTab('org');
   }, [tab]);
+
+  useEffect(() => {
+    if (!levelMenuOpen) return;
+    const onDocClick = (event: MouseEvent) => {
+      if (!levelMenuRef.current?.contains(event.target as Node)) setLevelMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [levelMenuOpen]);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -607,6 +819,8 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
     setEndDate(toSlashDate(PRESET_RANGES.d7.end));
     setDraftOrgFilter(null);
     setAppliedOrgFilter(null);
+    setCompareLevel(1);
+    setLevelMenuOpen(false);
     setPersonGroupFilter([]);
     setReporterSort('adopted');
     setAuditorSort('audited');
@@ -663,33 +877,140 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
   };
 
   const sortedOrgs = useMemo(() => {
-    const filtered = orgRecords.filter((row) =>
-      matchOrganizationByFilter(row.name, appliedOrgFilter, INITIAL_ORG_NODES)
-    );
-    return sortOrgLikeRecords(filtered, orgSort);
-  }, [orgSort, appliedOrgFilter]);
+    const scopeIds = appliedOrgFilter
+      ? new Set(getOrgSubtreeIds(INITIAL_ORG_NODES, appliedOrgFilter))
+      : null;
+    const source = allOrgEvalRecords.filter((row) => {
+      if ((row.depth || 0) !== compareLevel) return false;
+      if (!scopeIds) return true;
+      return Boolean(row.orgId && scopeIds.has(row.orgId));
+    });
+    return sortOrgLikeRecords(source, orgSort);
+  }, [orgSort, compareLevel, appliedOrgFilter]);
 
-  const orgScopeLabel = appliedOrgFilter
-    ? getOrgById(INITIAL_ORG_NODES, appliedOrgFilter)?.name || '指定组织'
-    : '全域';
-  /** 仅全域展示一级组织数量；选中后只显示组织名 */
-  const topLevelOrgCount = getOrgChildrenOf(INITIAL_ORG_NODES, null).length;
+  const orgLevelCounts = useMemo(() => {
+    const scopeIds = appliedOrgFilter
+      ? new Set(getOrgSubtreeIds(INITIAL_ORG_NODES, appliedOrgFilter))
+      : null;
+    const counts = Array.from({ length: ORG_EVAL_MAX_LEVEL }, () => 0);
+    allOrgEvalRecords.forEach((row) => {
+      const depth = row.depth || 0;
+      if (depth < 1 || depth > ORG_EVAL_MAX_LEVEL) return;
+      if (scopeIds && (!row.orgId || !scopeIds.has(row.orgId))) return;
+      counts[depth - 1] += 1;
+    });
+    return counts;
+  }, [appliedOrgFilter]);
+
   const orgScopeMeta = (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600">
-      <Globe2 className="h-3.5 w-3.5 shrink-0 text-[#1D58C9]" />
-      <span className="min-w-0 truncate font-semibold text-slate-800" title={orgScopeLabel}>
-        {orgScopeLabel}
+    <div ref={levelMenuRef} className="relative inline-flex items-center gap-1.5">
+      <button
+        type="button"
+        aria-label="考核层级"
+        aria-expanded={levelMenuOpen}
+        onClick={() => setLevelMenuOpen((open) => !open)}
+        className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border bg-white px-2.5 text-[12px] font-semibold shadow-xs transition ${
+          levelMenuOpen
+            ? 'border-[#1D58C9] text-[#1D58C9]'
+            : 'border-slate-200 text-slate-700 hover:border-slate-300'
+        }`}
+      >
+        <Layers className="h-3.5 w-3.5 shrink-0 text-[#1D58C9]" />
+        <span>全部{formatEvalLevel(compareLevel)}级组织</span>
+        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${levelMenuOpen ? 'rotate-180' : ''}`} />
+      </button>
+      {levelMenuOpen ? (
+        <div className="absolute left-0 top-[calc(100%+6px)] z-30 w-[280px] overflow-hidden rounded-2xl border border-slate-200 bg-white py-2 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
+          <div className="flex items-center justify-between px-3.5 pb-2 pt-1 text-[11px] text-slate-400">
+            <span>选择横向对比层级</span>
+            <span>共 {ORG_EVAL_MAX_LEVEL} 级</span>
+          </div>
+          <div className="px-1.5">
+            {Array.from({ length: ORG_EVAL_MAX_LEVEL }, (_, index) => {
+              const level = index + 1;
+              const selected = compareLevel === level;
+              const count = orgLevelCounts[index] ?? 0;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => {
+                    setCompareLevel(level);
+                    setLevelMenuOpen(false);
+                    setStatsUpdatedAt(formatStatsClock());
+                  }}
+                  className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] ${
+                    selected ? 'bg-blue-50 text-[#1D58C9]' : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    全部{formatEvalLevel(level)}级组织
+                    {level === 1 ? (
+                      <span className="ml-1.5 rounded bg-slate-100 px-1 py-px text-[10px] font-normal text-slate-400">
+                        默认
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className={`shrink-0 text-[12px] ${selected ? 'text-[#1D58C9]' : 'text-slate-400'}`}>
+                    {count}个
+                  </span>
+                  {selected ? <Check className="h-4 w-4 shrink-0 text-[#1D58C9]" /> : <span className="w-4 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      {appliedOrgFilter ? (
+        <span
+          className="inline-flex max-w-[8rem] truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+          title={getOrgById(INITIAL_ORG_NODES, appliedOrgFilter)?.name}
+        >
+          {getOrgById(INITIAL_ORG_NODES, appliedOrgFilter)?.name}
+        </span>
+      ) : null}
+      <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-500">
+        对比节点
+        <strong className="font-mono text-sm font-bold text-[#1D58C9]">{sortedOrgs.length}</strong>
+        个
       </span>
-      {!appliedOrgFilter && (
-        <>
-          <span className="shrink-0 text-slate-400">·</span>
-          <span className="shrink-0 text-slate-500">统计组织</span>
-          <strong className="shrink-0 font-mono text-sm font-bold text-[#1D58C9]">{topLevelOrgCount}</strong>
-          <span className="shrink-0 text-slate-400">个</span>
-        </>
-      )}
-    </span>
+    </div>
   );
+
+  const periodDays = useMemo(
+    () => inclusiveDayCount(startDate, endDate),
+    [startDate, endDate],
+  );
+
+  const orgKpi = useMemo(() => {
+    const total = sortedOrgs.reduce((sum, row) => sum + row.total, 0);
+    const adopted = sortedOrgs.reduce((sum, row) => sum + row.adopted, 0);
+    const firstCount = sortedOrgs.reduce((sum, row) => sum + row.firstCount, 0);
+    const repeatCount = sortedOrgs.reduce((sum, row) => sum + row.repeatCount, 0);
+    const otherCount = sortedOrgs.reduce((sum, row) => sum + row.otherCount, 0);
+    const rejected = sortedOrgs.reduce((sum, row) => sum + row.rejected, 0);
+    const reporters = sortedOrgs.reduce((sum, row) => sum + row.reporters, 0);
+    const directCount = sortedOrgs.reduce(
+      (sum, row) => sum + Math.round((row.total * row.directRate) / 100),
+      0,
+    );
+    const timeWeighted = sortedOrgs.reduce((sum, row) => sum + row.avgTime * row.total, 0);
+    const days = Math.max(periodDays, 1);
+    return {
+      total,
+      adopted,
+      firstCount,
+      repeatCount,
+      otherCount,
+      dailyAvg: round1(total / days),
+      perCapita: round1(total / Math.max(reporters, 1)),
+      directRate: total ? round1((directCount / total) * 100) : 0,
+      directCount,
+      passRate: total ? round1((adopted / total) * 100) : 0,
+      avgTime: total ? round1(timeWeighted / total) : 0,
+      processRate: total ? round1(((adopted + rejected) / total) * 100) : 0,
+    };
+  }, [sortedOrgs, periodDays]);
 
   const sortedGroups = useMemo(() => sortOrgLikeRecords(groupRecords, groupSort), [groupSort]);
 
@@ -709,11 +1030,6 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
     else byDesc((r) => r.score);
     return list.map((row, index) => ({ ...row, rank: index + 1 }));
   }, [reporterSort]);
-
-  const periodDays = useMemo(
-    () => inclusiveDayCount(startDate, endDate),
-    [startDate, endDate],
-  );
 
   const rankedAuditors = useMemo<Ranked<(AuditorRow & { dailyLoad: number })>[]>(() => {
     const list = [...auditorRecords];
@@ -764,6 +1080,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
       const headers = [
         '排名',
         '组织节点名称',
+        ...(compareLevel > 1 ? ['上级组织'] : []),
         '人员参与',
         '报送人数',
         '审核人数',
@@ -786,6 +1103,7 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
         return [
           index + 1,
           row.name,
+          ...(compareLevel > 1 ? [row.parentName || ''] : []),
           getParticipationCount(row),
           row.reporters,
           row.auditors,
@@ -1141,39 +1459,39 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                 title="累计报送量"
                 icon={<FileText className="h-4 w-4" />}
                 color="#1D58C9"
-                value="10,480"
+                value={orgKpi.total.toLocaleString()}
                 unit="件"
-                hint="日均 349 件 · 人均 23.3 件"
+                hint={`日均 ${orgKpi.dailyAvg} 件 · 人均 ${orgKpi.perCapita} 件`}
               />
               <GlobalKpiCard
                 title="累计采纳量"
                 icon={<CheckCircle2 className="h-4 w-4" />}
                 color="#08B889"
-                value="9,370"
+                value={orgKpi.adopted.toLocaleString()}
                 unit="件"
-                hint="重复2066 / 首发6554 / 其他750"
+                hint={`重复${orgKpi.repeatCount} / 首发${orgKpi.firstCount} / 其他${orgKpi.otherCount}`}
               />
               <GlobalKpiCard
                 title="首审直通率"
                 icon={<Target className="h-4 w-4" />}
                 color="#08B889"
-                value="77.4%"
-                hint="通过 8111/10480 件"
+                value={`${orgKpi.directRate}%`}
+                hint={`通过 ${orgKpi.directCount}/${orgKpi.total} 件`}
               />
               <GlobalKpiCard
                 title="整体采纳率"
                 icon={<Zap className="h-4 w-4" />}
                 color="#2F74FF"
-                value="89.4%"
-                hint="通过 9370/10480 件"
+                value={`${orgKpi.passRate}%`}
+                hint={`通过 ${orgKpi.adopted}/${orgKpi.total} 件`}
               />
               <GlobalKpiCard
                 title="平均审核耗时"
                 icon={<Clock className="h-4 w-4" />}
                 color="#8656F4"
-                value="13.8"
+                value={String(orgKpi.avgTime)}
                 unit="分钟"
-                hint="审核处理率 98.8%"
+                hint={`审核处理率 ${orgKpi.processRate}%`}
               />
             </div>
           </section>
@@ -1221,10 +1539,17 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
+                  {sortedOrgs.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-3 py-10 text-center text-xs text-slate-400">
+                        {`当前范围暂无${formatEvalLevel(compareLevel)}级组织节点`}
+                      </td>
+                    </tr>
+                  ) : null}
                   {sortedOrgs.map((row, index) => {
                     const directCount = Math.round((row.total * row.directRate) / 100);
                     return (
-                    <tr key={row.name} className="transition hover:bg-slate-50/60">
+                    <tr key={row.orgId || row.name} className="transition hover:bg-slate-50/60">
                       <td className="px-3 py-3.5 text-center">
                         <div className="flex flex-col items-center justify-center">
                           <RankBadge rank={index + 1} />
@@ -1232,6 +1557,9 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                       </td>
                       <td className="px-3 py-3.5">
                         <div className="font-bold text-slate-900">{row.name}</div>
+                        {row.parentName ? (
+                          <div className="mt-0.5 text-[10px] text-slate-400">{row.parentName}</div>
+                        ) : null}
                       </td>
                       <td className={`px-3 py-3.5 text-center font-mono ${orgSort === 'participation' ? 'bg-blue-50/40' : ''}`}>
                         <strong className="text-slate-900 text-xs">{getParticipationCount(row)}</strong>
@@ -1529,7 +1857,11 @@ export const EvaluationReference: React.FC<EvaluationReferenceProps> = () => {
                     </span>
                   </button>
                 </div>
-                {orgScopeMeta}
+                <span className="inline-flex max-w-[10rem] truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                  {appliedOrgFilter
+                    ? getOrgById(INITIAL_ORG_NODES, appliedOrgFilter)?.name || '指定组织'
+                    : '全域'}
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <MultiFilterSelect
